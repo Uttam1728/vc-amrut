@@ -19,7 +19,7 @@
 //
 // Tapping the widget counts as "read today" (the streak) and opens that card in the app.
 
-const VERSION = 3 // bump on every change; shown in the error text so we know which copy is on the phone
+const VERSION = 4// bump on every change; shown in the error text so we know which copy is on the phone
 const SITE = "https://vachanamrut-amrutbindu.pages.dev"
 const TODAY_COUNT = 5
 const gu = (n) => String(n).replace(/\d/g, (d) => "૦૧૨૩૪૫૬૭૮૯"[d])
@@ -73,7 +73,8 @@ const color = (hex, a = 1) => new Color(hex, a)
 const fm = () => FileManager.local()
 const streakFile = () => fm().joinPath(fm().documentsDirectory(), "vachanamrut-streak.json")
 function readDays() {
-  try { return JSON.parse(fm().readString(streakFile())) } catch { return [] }
+  // Scriptable's readString gives null (not an error) for a missing file, e.g. on first run.
+  try { const days = JSON.parse(fm().readString(streakFile())); return Array.isArray(days) ? days : [] } catch { return [] }
 }
 function markRead(now) {
   const days = readDays()
