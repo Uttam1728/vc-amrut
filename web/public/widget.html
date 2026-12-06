@@ -51,10 +51,12 @@
 <textarea id="code" readonly></textarea>
 <script>
   const btn = document.getElementById("copy"), status = document.getElementById("status"), code = document.getElementById("code")
-  fetch("/widget.js", { cache: "no-cache" }).then((r) => r.ok ? r.text() : Promise.reject()).then((t) => {
+  // A unique URL so the site's offline cache (sw.js) can't hand back an old copy.
+  // ponytail: each visit leaves one ~11 KB cache entry; fine for a page opened a few times.
+  fetch(`/widget.js?v=${Date.now()}`, { cache: "no-store" }).then((r) => r.ok ? r.text() : Promise.reject()).then((t) => {
     code.value = t
     btn.disabled = false
-    btn.textContent = "Copy widget code"
+    btn.textContent = `Copy widget code (v${t.match(/VERSION = (\d+)/)?.[1] ?? "?"})`
   }).catch(() => { btn.textContent = "Couldn't load — check internet and reload" })
   btn.onclick = async () => {
     try { await navigator.clipboard.writeText(code.value) }

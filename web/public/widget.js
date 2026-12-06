@@ -19,6 +19,7 @@
 //
 // Tapping the widget counts as "read today" (the streak) and opens that card in the app.
 
+const VERSION = 3 // bump on every change; shown in the error text so we know which copy is on the phone
 const SITE = "https://vachanamrut-amrutbindu.pages.dev"
 const TODAY_COUNT = 5
 const gu = (n) => String(n).replace(/\d/g, (d) => "૦૧૨૩૪૫૬૭૮૯"[d])
@@ -203,7 +204,7 @@ function errorWidget(e) {
   const t = w.addText("અમૃત બિંદુ લોડ ન થયાં. ઇન્ટરનેટ ચાલુ રાખી ફરી ખોલો.")
   t.font = Font.systemFont(12)
   w.addSpacer(6)
-  const d = w.addText(String(e?.message ?? e)) // the real reason, so a screenshot tells us what broke
+  const d = w.addText(`v${VERSION} · ${e?.message ?? e}`) // the real reason, so a screenshot tells us what broke
   d.font = Font.systemFont(9); d.textOpacity = 0.6
   return w
 }
