@@ -82,20 +82,32 @@ function markRead(now) {
 
 // Download once a day; keep the last copy so the widget works offline.
 async function loadData() {
-  const path = fm().joinPath(fm().cacheDirectory(), "vachanamrut-subtopics.json")
+  const path = fm().joinPath(fm().documentsDirectory(), "vachanamrut-subtopics.json")
   const fresh = fm().fileExists(path) && Date.now() - fm().modificationDate(path).getTime() < 864e5
   if (!fresh) {
     try {
       const req = new Request(`${SITE}/subtopics.json`)
-      req.timeoutInterval = 20
-      const text = await req.loadString()
-      JSON.parse(text) // don't cache an error page
-      fm().writeString(path, text)
+      req.timeoutInterval = 30
+      const data = await req.loadJSON() // throws on an error page, so a bad download never replaces the saved copy
+      fm().writeString(path, JSON.stringify(data))
+      return data
     } catch (e) {
-      if (!fm().fileExists(path)) throw e
+      if (!fm().fileExists(path)) throw new Error(`download failed: ${e.message ?? e}`)
     }
   }
   return JSON.parse(fm().readString(path))
+}
+
+// Today's 5 are worked out once a day and kept in a tiny file: widgets get little memory, the full data is 3 MB.
+async function loadToday(now) {
+  const path = fm().joinPath(fm().documentsDirectory(), "vachanamrut-today.json")
+  try {
+    const saved = JSON.parse(fm().readString(path))
+    if (saved.date === iso(now) && saved.items.length === TODAY_COUNT) return saved.items
+  } catch {}
+  const items = todays(allItems(await loadData()), now)
+  fm().writeString(path, JSON.stringify({ date: iso(now), items }))
+  return items
 }
 
 const tapUrl = (slot) => `scriptable:///run/${encodeURIComponent(Script.name())}?slot=${slot}`
@@ -186,10 +198,13 @@ function accessoryWidget({ item, family, days, now }) {
   return w
 }
 
-function errorWidget() {
+function errorWidget(e) {
   const w = new ListWidget()
-  const t = w.addText("ઇન્ટરનેટ ચાલુ કરો — પહેલી વાર અમૃત બિંદુ ડાઉનલોડ કરવાનાં છે.")
+  const t = w.addText("અમૃત બિંદુ લોડ ન થયાં. ઇન્ટરનેટ ચાલુ રાખી ફરી ખોલો.")
   t.font = Font.systemFont(12)
+  w.addSpacer(6)
+  const d = w.addText(String(e?.message ?? e)) // the real reason, so a screenshot tells us what broke
+  d.font = Font.systemFont(9); d.textOpacity = 0.6
   return w
 }
 
@@ -211,11 +226,12 @@ async function main() {
 
   let w
   try {
-    const item = todays(allItems(await loadData()), now)[slot]
+    const item = (await loadToday(now))[slot]
     const ctx = { item, slot, fixed, family, th: THEMES[themeOf(now.getHours())], days: readDays(), now }
     w = family.startsWith("accessory") ? accessoryWidget(ctx) : param === "streak" ? streakWidget(ctx) : quoteWidget(ctx)
-  } catch {
-    w = errorWidget()
+  } catch (e) {
+    console.error(e)
+    w = errorWidget(e)
   }
   w.url = tapUrl(slot)
   w.refreshAfterDate = nextHour(now)
