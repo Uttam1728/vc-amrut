@@ -21,13 +21,14 @@ self.addEventListener("activate", (e) => {
 // The page sends the files it loaded before this worker took control.
 self.addEventListener("message", (e) => {
   if (!Array.isArray(e.data)) return
-  const urls = e.data.filter((u) => typeof u === "string" && new URL(u).origin === location.origin)
+  const urls = e.data.filter((u) => typeof u === "string" && new URL(u).origin === location.origin && !new URL(u).searchParams.has("check"))
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(urls.map((u) => c.add(u).catch(() => {})))))
 })
 
 self.addEventListener("fetch", (e) => {
   const req = e.request
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return
+  if (new URL(req.url).searchParams.has("check")) return // the app's "is there a new version?" check always goes to the network, never cached
   const navigation = req.mode === "navigate"
   const ready = caches.open(CACHE)
   const fresh = ready.then(async (cache) => {

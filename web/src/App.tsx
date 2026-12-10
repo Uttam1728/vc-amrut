@@ -3,7 +3,7 @@ import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionVa
 import {
   Settings2, Share, LoaderCircle, ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy,
   Dices, FileDown, GripVertical, Heart, History, House, ImageIcon, MessageSquareWarning, Minus, ListChecks, ListOrdered, ListPlus, MessageCircle, Moon, Plus, Search, Send, Share2,
-  Bookmark, ScrollText, Shuffle, Sun, Trash2, X, PanelLeftClose, PanelLeftOpen,
+  Bookmark, ScrollText, Shuffle, Sun, Trash2, X, PanelLeftClose, PanelLeftOpen, RefreshCw,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -126,6 +126,31 @@ const useDesktop = () =>
     () => desktopQuery.matches,
   )
 
+/** Home-screen apps have no reload button and iPhone resumes the old copy, so: when the app comes back to the
+ *  front (and every 30 min while open), compare our script file with the live site's; if it changed, offer a reload. */
+function useUpdateReady() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const mine = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/"]')?.getAttribute("src")
+    if (!import.meta.env.PROD || !mine) return
+    let last = 0
+    const check = async () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return
+      last = Date.now()
+      try {
+        const html = await (await fetch(`/?check=${Date.now()}`, { cache: "no-store" })).text()
+        const live = html.match(/<script[^>]+src="([^"]*\/assets\/[^"]+\.js)"/)?.[1]
+        if (live && live !== mine) setReady(true)
+      } catch { /* offline: try again next time */ }
+    }
+    check()
+    document.addEventListener("visibilitychange", check)
+    const t = setInterval(check, 30 * 60_000)
+    return () => (document.removeEventListener("visibilitychange", check), clearInterval(t))
+  }, [])
+  return ready
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function App() {
@@ -141,6 +166,7 @@ export default function App() {
   const lists = useLists()
   const favVachs = useFavVachs()
   const [sideFeedback, setSideFeedback] = useState(false)
+  const updateReady = useUpdateReady()
   // Sidebar can fold to an icon rail. First visit: folded on short screens (a phone turned sideways), open otherwise; then your choice is kept.
   const [folded, setFolded] = useState(() => { const v = localStorage.getItem("sideFolded"); return v ? v === "1" : innerHeight < 560 })
   const toggleSide = () => setFolded((f) => (localStorage.setItem("sideFolded", f ? "0" : "1"), !f))
@@ -245,7 +271,9 @@ export default function App() {
   return (
     <div className="flex h-dvh flex-col bg-background md:flex-row">
       {/* Sidebar (desktop) */}
-      <aside className={cn("card-glow hidden shrink-0 flex-col border-r transition-[width] duration-200 ease-out md:flex", folded ? "w-16" : "w-80")}>
+      {/* Landscape iPhone: the notch sits at a side edge; the sidebar grows by that inset and keeps its content clear of it */}
+      <aside className={cn("card-glow hidden shrink-0 flex-col border-r pl-[env(safe-area-inset-left,0px)] transition-[width] duration-200 ease-out md:flex",
+        folded ? "w-[calc(4rem+env(safe-area-inset-left,0px))]" : "w-[calc(20rem+env(safe-area-inset-left,0px))]")}>
         {folded ? (
           <SideRail current={current} onOpen={toggleSide} onSearch={() => { toggleSide(); setTimeout(() => document.querySelector<HTMLInputElement>("aside input")?.focus(), 220) }} />
         ) : (<>
@@ -309,7 +337,7 @@ export default function App() {
       </aside>
 
       {/* Main */}
-      <main className="min-h-0 flex-1 overflow-y-auto pb-[calc(4.1rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+      <main className="min-h-0 flex-1 overflow-y-auto pr-[env(safe-area-inset-right,0px)] pb-[calc(4.1rem+env(safe-area-inset-bottom,0px))] md:pb-0">
         {!data ? (
           <LoadingSkeleton />
         ) : current === TOPICS && !searching ? (
@@ -330,6 +358,20 @@ export default function App() {
         )}
       </main>
       <TabBar current={current} />
+      <AnimatePresence>
+        {updateReady && (
+          <motion.button
+            onClick={() => location.reload()}
+            initial={{ opacity: 0, y: -12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
+            className="glass press fixed top-[calc(env(safe-area-inset-top,0px)+0.6rem)] left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-foreground/10 px-4 py-2.5 text-sm font-medium shadow-lg"
+            aria-label="નવું અપડેટ · Update the app"
+          >
+            <RefreshCw className="size-4 text-saffron" />
+            <span className="whitespace-nowrap">નવું અપડેટ આવ્યું · <span className="text-saffron">ટૅપ કરો</span></span>
+          </motion.button>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
