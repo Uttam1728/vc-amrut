@@ -3,7 +3,7 @@ import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionVa
 import {
   Settings2, Share, LoaderCircle, ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy,
   Dices, FileDown, GripVertical, Heart, History, House, ImageIcon, MessageSquareWarning, Minus, ListChecks, ListOrdered, ListPlus, MessageCircle, Moon, Plus, Search, Send, Share2,
-  Bookmark, ScrollText, Shuffle, Sun, Trash2, X,
+  Bookmark, ScrollText, Shuffle, Sun, Trash2, X, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -16,7 +16,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { matches } from "@/lib/translit"
 import { quoteCard, quoteCards } from "@/lib/shareCard"
-import { printPdf } from "@/lib/print"
+import { pdfFile, printPdf, sharePdf, wantsPdfFile } from "@/lib/print"
 import { quoteCode, createQuoteLinks } from "@/lib/quoteLinks"
 import {
   type Item, type Quote, type Route, createList, toggleFavVach, useFavVachs, reorderList, reorderSaved, setTextSize, deleteList, inList, linkTo, formatRoute, setRouteEncoder, nav, isSaved, quoteKey, shareTargets,
@@ -141,6 +141,9 @@ export default function App() {
   const lists = useLists()
   const favVachs = useFavVachs()
   const [sideFeedback, setSideFeedback] = useState(false)
+  // Sidebar can fold to an icon rail. First visit: folded on short screens (a phone turned sideways), open otherwise; then your choice is kept.
+  const [folded, setFolded] = useState(() => { const v = localStorage.getItem("sideFolded"); return v ? v === "1" : innerHeight < 560 })
+  const toggleSide = () => setFolded((f) => (localStorage.setItem("sideFolded", f ? "0" : "1"), !f))
 
   useEffect(() => {
     Promise.all([fetch("/subtopics.json").then((r) => r.json()), fetch("/vach.json").then((r) => r.json())]).then(([d, t]: [Data, Record<string, string>]) => {
@@ -242,15 +245,23 @@ export default function App() {
   return (
     <div className="flex h-dvh flex-col bg-background md:flex-row">
       {/* Sidebar (desktop) */}
-      <aside className="card-glow hidden w-80 shrink-0 flex-col border-r md:flex">
-        <div className="space-y-4 p-5 pb-3">
+      <aside className={cn("card-glow hidden shrink-0 flex-col border-r transition-[width] duration-200 ease-out md:flex", folded ? "w-16" : "w-80")}>
+        {folded ? (
+          <SideRail current={current} onOpen={toggleSide} onSearch={() => { toggleSide(); setTimeout(() => document.querySelector<HTMLInputElement>("aside input")?.focus(), 220) }} />
+        ) : (<>
+        <div className="space-y-4 p-5 pb-3 short:space-y-2 short:p-3 short:pb-2">
           <div className="flex items-start justify-between">
             {/* app name = home link (like most apps' logo) */}
-            <a href="#" onClick={() => setQuery("")} className="press rounded-md" aria-label="હોમ · Home">
-              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Vachanamrut</p>
-              <p className="mt-1 text-lg font-semibold tracking-tight">વચનામૃત અમૃત બિંદુ</p>
+            <a href="#" onClick={() => setQuery("")} className="press min-w-0 rounded-md" aria-label="હોમ · Home">
+              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase short:hidden">Vachanamrut</p>
+              <p className="mt-1 truncate text-lg font-semibold tracking-tight short:mt-0">વચનામૃત અમૃત બિંદુ</p>
             </a>
-            <HeaderButtons />
+            <div className="-mr-2 flex shrink-0 items-center">
+              <HeaderButtons />
+              <Button variant="ghost" size="icon" onClick={toggleSide} className="press size-9 text-muted-foreground" aria-label="મેનુ નાનું કરો · Collapse sidebar" data-tip="મેનુ નાનું કરો">
+                <PanelLeftClose className="size-[18px]" />
+              </Button>
+            </div>
           </div>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -294,6 +305,7 @@ export default function App() {
           </div>
           <FeedbackSheet open={sideFeedback} onOpenChange={setSideFeedback} />
         </div>
+        </>)}
       </aside>
 
       {/* Main */}
@@ -372,6 +384,31 @@ function TabBar({ current }: { current: string }) {
           </a>
         )
       })}
+    </nav>
+  )
+}
+
+/** The folded sidebar: open it, the four main places, search, and ⚙ (text size + theme). */
+function SideRail({ current, onOpen, onSearch }: { current: string; onOpen: () => void; onSearch: () => void }) {
+  const on = (t: string) => (t === VACHS ? current === VACHS || !!vachNo(current) : current === t)
+  const item = "press grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-150 short:size-10"
+  const places = [[HOME, House, "હોમ"], [VACHS, ScrollText, "વચનામૃત"], [TODAY, CalendarDays, "આજનાં અમૃત બિંદુ"], [SAVED, Bookmark, "સાચવેલાં"]] as const
+  return (
+    <nav className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-3 short:gap-0.5 short:py-1.5" aria-label="મેનુ · Menu">
+      <button onClick={onOpen} className={cn(item, "text-muted-foreground hover:text-foreground")} aria-label="મેનુ ખોલો · Expand sidebar" data-tip="મેનુ ખોલો">
+        <PanelLeftOpen className="size-[18px]" />
+      </button>
+      <div className="my-1 h-px w-8 shrink-0 bg-border short:my-0.5" />
+      {places.map(([t, Icon, label]) => (
+        <a key={t} href={t === HOME ? "#" : linkTo({ t })} aria-label={label} data-tip={label} aria-current={on(t) ? "page" : undefined}
+          className={cn(item, on(t) ? "bg-saffron-soft text-saffron" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}>
+          <Icon className={cn("size-5", on(t) && t === SAVED && "fill-current")} strokeWidth={on(t) ? 2.2 : 1.8} />
+        </a>
+      ))}
+      <button onClick={onSearch} className={cn(item, "text-muted-foreground hover:bg-muted/60 hover:text-foreground")} aria-label="શોધો · Search" data-tip="શોધો">
+        <Search className="size-5" />
+      </button>
+      <div className="mt-auto shrink-0 pt-1"><HeaderButtons /></div>
     </nav>
   )
 }
@@ -599,8 +636,9 @@ function TopicView({ title, sections, route, pickerItems, pickerCount }: {
     ) : null
 
   // PDF of exactly what's selected: the whole topic, one subtopic, Favorites, or one of your lists.
-  const exportPdf = () =>
-    printPdf({
+  // phones get a PDF file (print doesn't work in home-screen apps); computers get the print dialog's Save as PDF
+  const exportPdf = () => {
+    const doc = {
       title: heading,
       subtitle: sub ?? (sections.length > 1 ? (title === SAVED ? "બધી યાદીઓ" : "બધા પેટા વિષયો") : undefined),
       site: location.host,
@@ -613,7 +651,9 @@ function TopicView({ title, sections, route, pickerItems, pickerCount }: {
           text: it.quote.text,
         })),
       })),
-    })
+    }
+    return wantsPdfFile() ? pdfFile(doc) : printPdf(doc)
+  }
   const pdfButton = !empty && <PdfButton onExport={exportPdf} />
 
   const bar = (
@@ -670,9 +710,9 @@ function TopicView({ title, sections, route, pickerItems, pickerCount }: {
   const idx = sub ? sections.findIndex((s) => s.name === sub) : -1
   const subHref = (name?: string) => linkTo(name ? { t: route.t!, s: name } : { t: route.t! })
   return (
-    <div key={sub ?? ""} className="enter mx-auto flex max-w-6xl gap-14 px-10 py-12">
+    <div key={sub ?? ""} className="enter mx-auto flex max-w-6xl gap-14 px-10 py-12 short:gap-8 short:px-6 short:py-4">
       <article className="max-w-3xl min-w-0 flex-1">
-        <header className="mb-10">
+        <header className="mb-10 short:mb-4">
           {sub ? (
             <a href={subHref()} className="press inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
               <ChevronLeft className="size-4" /> {heading}
@@ -682,8 +722,8 @@ function TopicView({ title, sections, route, pickerItems, pickerCount }: {
               <ChevronLeft className="size-4" /> બધાં વચનામૃત
             </a>
           )}
-          <h2 className="mt-1 font-serif text-4xl leading-tight font-semibold tracking-tight">{sub ?? heading}</h2>
-          <div className="mt-3 flex items-center gap-3">
+          <h2 className="mt-1 font-serif text-4xl leading-tight font-semibold tracking-tight short:text-2xl">{sub ?? heading}</h2>
+          <div className="mt-3 flex items-center gap-3 short:mt-1.5">
             <p className="text-sm text-muted-foreground tabular-nums">
               {sub ? `${subLabel} ${idx + 1} / ${sections.length} · ${items.length} અમૃત બિંદુ` : meta}
             </p>
@@ -691,7 +731,7 @@ function TopicView({ title, sections, route, pickerItems, pickerCount }: {
             {fullText}
           </div>
           {sections.length > 1 && title !== TODAY && (
-            <div className="mt-6 max-w-md">
+            <div className="mt-6 max-w-md short:mt-3">
               <Picker
                 label={subLabel}
                 items={[...(inAll.length ? [ALL] : []), ...sections.map((s) => s.name)]}
@@ -731,14 +771,18 @@ function TopicView({ title, sections, route, pickerItems, pickerCount }: {
  * icon → "PDF બને છે…" with a spinner → drawn ✓ "PDF તૈયાર" when the print window closes → back to the icon.
  * The pill grows/shrinks smoothly (layout) and each state crossfades with a little blur.
  */
-function PdfButton({ onExport, labelled }: { onExport: () => Promise<void>; labelled?: boolean }) {
-  const [state, setState] = useState<"idle" | "making" | "done">("idle")
+function PdfButton({ onExport, labelled }: { onExport: () => Promise<void | File>; labelled?: boolean }) {
+  const [state, setState] = useState<"idle" | "making" | "ready" | "done">("idle")
+  const file = useRef<File | null>(null)
+  const finish = () => { setState("done"); setTimeout(() => setState("idle"), 1800) }
   const go = async () => {
+    if (state === "ready" && file.current) { await sharePdf(file.current, true); file.current = null; return finish() } // the tap iPhone asks for
     if (state !== "idle") return
     setState("making")
-    await onExport()
-    setState("done")
-    setTimeout(() => setState("idle"), 1800)
+    const made = await onExport().catch(() => undefined)
+    // Phones: open the share sheet right away; if the phone says it needs a fresh tap (iPhone), wait for one.
+    if (made instanceof File && (await sharePdf(made)) === "needs-tap") { file.current = made; setState("ready"); setTimeout(() => setState((s) => (s === "ready" ? "idle" : s)), 30_000); return }
+    finish()
   }
   return (
     <motion.button
@@ -766,6 +810,7 @@ function PdfButton({ onExport, labelled }: { onExport: () => Promise<void>; labe
         >
           {state === "idle" && <><FileDown className={labelled ? "size-3.5" : "size-5"} />{labelled && "PDF"}</>}
           {state === "making" && <><LoaderCircle className="size-4 animate-spin text-saffron" /><span className="text-sm">PDF બને છે…</span></>}
+          {state === "ready" && <><Share className="size-4 text-saffron" /><span className="text-sm">PDF ખોલો</span></>}
           {state === "done" && (
             <>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="size-4 text-saffron" aria-hidden>

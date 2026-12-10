@@ -6,6 +6,8 @@
 @import "@fontsource-variable/noto-serif-gujarati";
 
 @custom-variant dark (&:is(.dark *));
+/* short screens: a phone turned sideways gets the wide layout, so it needs tighter headers */
+@custom-variant short (@media (max-height: 500px));
 
 /* Motion tokens (transitions.dev scale): quick = small feedback & exits, fast = menus & tabs, slow = panels & number rolls */
 :root {

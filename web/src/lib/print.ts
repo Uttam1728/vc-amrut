@@ -42,3 +42,119 @@ export function printPdf({ title, subtitle, sections, site }: { title: string; s
     setTimeout(resolve, 20000)
   })
 }
+
+// ── Phones: a real PDF file ──────────────────────────────────────────────────────────────────────────────────
+// iPhone home-screen apps ignore window.print(), and installed Android apps can't print either, so on phones we draw
+// the same layout on A4 canvases (the browser shapes Gujarati correctly on a canvas too), put each page into a small
+// hand-written PDF as a JPEG, and hand the file to the share sheet (Save to Files, WhatsApp, Print…).
+// ponytail: pages are pictures, so the text isn't selectable; fine for reading and sharing, desktop keeps the print path.
+
+const PW = 1240, PH = 1754, M = 110 // A4 at 150 dpi; side margin
+const SERIF = '"Noto Serif Gujarati Variable", serif'
+const SANS = '"Geist Variable", "Noto Sans Gujarati Variable", sans-serif'
+const INK = "#1a1612", SOFT = "#6f6458", SAFFRON = "#b8651d", RULE = "#d9822b"
+
+/** Phones (touch screens, installed apps) get a PDF file; computers use the print dialog. */
+export const wantsPdfFile = () =>
+  matchMedia("(pointer: coarse)").matches || matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true
+
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, width: number) {
+  const lines: string[] = []
+  let line = ""
+  for (const word of text.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word
+    if (ctx.measureText(next).width > width && line) (lines.push(line), (line = word))
+    else line = next
+  }
+  if (line) lines.push(line)
+  return lines
+}
+
+export async function pdfFile({ title, subtitle, sections, site }: { title: string; subtitle?: string; sections: PrintSection[]; site: string }): Promise<File> {
+  await Promise.all([document.fonts.load(`600 40px ${SERIF}`), document.fonts.load(`500 30px ${SERIF}`), document.fonts.load(`600 26px ${SANS}`)])
+  const canvas = document.createElement("canvas")
+  canvas.width = PW; canvas.height = PH
+  const ctx = canvas.getContext("2d")!
+  ctx.textBaseline = "alphabetic"
+  const pages: Uint8Array[] = []
+  const bottom = PH - 120
+  let y = 0
+  const finish = async () => { // footer, then keep the page as JPEG bytes (one canvas reused: big PDFs stay light on memory)
+    ctx.font = `500 20px ${SANS}`; ctx.fillStyle = SOFT
+    ctx.textAlign = "left"; ctx.fillText(site, M, PH - 60)
+    ctx.textAlign = "right"; ctx.fillText(String(pages.length + 1), PW - M, PH - 60); ctx.textAlign = "left"
+    const blob = await new Promise<Blob>((ok) => canvas.toBlob((b) => ok(b!), "image/jpeg", 0.82))
+    pages.push(new Uint8Array(await blob.arrayBuffer()))
+  }
+  const newPage = async () => { if (y) await finish(); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, PW, PH); y = 100 }
+  const room = async (h: number) => { if (y + h > bottom) await newPage() }
+  const text = (s: string, font: string, color: string, x = M) => { ctx.font = font; ctx.fillStyle = color; ctx.fillText(s, x, y) }
+
+  await newPage()
+  const count = sections.reduce((n, s) => n + s.quotes.length, 0)
+  const date = new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long", year: "numeric" })
+  y += 26; text("વચનામૃત અમૃત બિંદુ", `600 26px ${SANS}`, SAFFRON)
+  ctx.font = `600 46px ${SERIF}`
+  for (const l of wrapLines(ctx, title, PW - 2 * M)) { y += 64; text(l, `600 46px ${SERIF}`, INK) }
+  if (subtitle) { y += 44; text(subtitle, `500 30px ${SERIF}`, INK) }
+  y += 40; text(`${count} અમૃત બિંદુ · ${date} · ${site}`, `400 22px ${SANS}`, SOFT)
+  y += 26; ctx.fillStyle = RULE; ctx.fillRect(M, y, PW - 2 * M, 4); y += 30
+
+  for (const s of sections) {
+    if (s.name) { await room(140); y += 54; text(s.name, `600 34px ${SERIF}`, INK); y += 14 }
+    for (const [k, q] of s.quotes.entries()) {
+      ctx.font = `500 30px ${SERIF}`
+      const lines = wrapLines(ctx, q.text, PW - 2 * M - 30)
+      await room(46 + (q.where ? 34 : 0) + Math.min(lines.length, 3) * 52) // keep the heading with its first lines
+      y += 46
+      text(`${k + 1}. ${q.reference}`, `600 26px ${SANS}`, SAFFRON)
+      if (q.title) { const w = ctx.measureText(`${k + 1}. ${q.reference}`).width; text(` · ${q.title}`, `400 24px ${SANS}`, SOFT, M + w) }
+      if (q.where) { y += 34; text(q.where, `400 22px ${SANS}`, SOFT) }
+      y += 12
+      for (const l of lines) {
+        if (y + 52 > bottom) await newPage()
+        y += 52
+        ctx.fillStyle = "#f1d7b8"; ctx.fillRect(M, y - 38, 4, 52) // the quote's side rule
+        text(l, `500 30px ${SERIF}`, INK, M + 30)
+      }
+      y += 18
+    }
+  }
+  await finish()
+  const name = `${title}${subtitle ? ` – ${subtitle}` : ""} · વચનામૃત.pdf`.replace(/[\\/:*?"<>|]/g, "-")
+  return new File([buildPdf(pages)], name, { type: "application/pdf" })
+}
+
+/** The smallest valid PDF: one full-page JPEG per page (DCTDecode), A4 size. */
+function buildPdf(pages: Uint8Array[]): Blob {
+  const enc = new TextEncoder(), parts: Uint8Array[] = [], offs: number[] = []
+  let len = 0
+  const push = (x: string | Uint8Array) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length }
+  const obj = (n: number, ...body: (string | Uint8Array)[]) => { offs[n] = len; push(`${n} 0 obj\n`); body.forEach(push); push("\nendobj\n") }
+  const A4W = 595.28, A4H = 841.89
+  push("%PDF-1.4\n"); push(new Uint8Array([37, 226, 227, 207, 211, 10])) // binary marker line
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>")
+  obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${3 + 3 * i} 0 R`).join(" ")}] >>`)
+  pages.forEach((jpg, i) => {
+    const p = 3 + 3 * i, draw = `q ${A4W} 0 0 ${A4H} 0 0 cm /I Do Q`
+    obj(p, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4W} ${A4H}] /Resources << /XObject << /I ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`)
+    obj(p + 1, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`)
+    obj(p + 2, `<< /Type /XObject /Subtype /Image /Width ${PW} /Height ${PH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg, "\nendstream")
+  })
+  const size = 3 + 3 * pages.length, xref = len
+  push(`xref\n0 ${size}\n0000000000 65535 f \n${offs.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`)
+  push(`trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`)
+  return new Blob(parts as BlobPart[], { type: "application/pdf" })
+}
+
+/** Share sheet if the phone can share files; otherwise a download. Must run inside a tap (iPhone requires it).
+ *  `last`: this is already the user's second tap, so if sharing is still refused, download instead. */
+export async function sharePdf(file: File, last = false) {
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: file.name.replace(/\.pdf$/, "") }); return "shared" }
+    catch (e) { if ((e as Error).name === "AbortError") return "cancelled"; if ((e as Error).name === "NotAllowedError" && !last) return "needs-tap" }
+  }
+  const url = URL.createObjectURL(file), a = Object.assign(document.createElement("a"), { href: url, download: file.name })
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return "downloaded"
+}
