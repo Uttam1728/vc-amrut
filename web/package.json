@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "dev:https": "vite --mode https --host",
     "test:offline": "node scripts/offline.check.mjs",
-    "deploy": "npm run build && npm run test:offline && wrangler pages deploy dist --project-name vachanamrut-amrutbindu --branch main"
+    "deploy": "npm run build && npm run test:offline && npx wrangler pages deploy dist --project-name vachanamrut-amrutbindu --branch main"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
