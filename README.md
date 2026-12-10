@@ -33,9 +33,12 @@ npm run build        # → web/dist
 ## Deploy (Cloudflare Pages)
 
 ```bash
-cd web && npm run build
-npx wrangler pages deploy dist --project-name vachanamrut-amrutbindu --branch main
+cd web && npm run deploy   # build → offline test in real Chrome → deploy (stops if the test fails)
 ```
+
+`npm run test:offline` runs the offline test alone (after `npm run build`). It loads the app once, cuts the
+network, and checks every tab, a shared link, and an update all work with no signal. Needs Google Chrome
+(set `CHROME_PATH` if it isn't in /Applications).
 
 ## Data
 

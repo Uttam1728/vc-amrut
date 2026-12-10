@@ -1,11 +1,18 @@
-// Pages use the latest HTML online, with the saved version as an offline fallback.
-// Other resources load from cache while refreshing in the background.
-const CACHE = "vq-v2"
+// Offline-first: once the app has loaded, it works with no network at all.
+//
+// The build (vite.config.ts → precacheList) fills in VERSION and PRECACHE: every file of that build.
+// Install saves all of them in one go — if any file fails, the install fails and the phone keeps the
+// previous version, which is still complete. A version only takes over once it is fully on the phone,
+// so a half-downloaded update can never leave the app blank offline.
+const VERSION = "dev"
+const PRECACHE = []
+const CACHE = `vq-${VERSION}`
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then((c) => c.addAll(["/", "/subtopics.json", "/manifest.webmanifest"]))
+      // cache: "reload" — straight from the server, never a stale copy from the browser's HTTP cache
+      .then((c) => c.addAll((PRECACHE.length ? PRECACHE : ["/"]).map((u) => new Request(u, { cache: "reload" }))))
       .then(() => self.skipWaiting()),
   )
 })
@@ -18,32 +25,25 @@ self.addEventListener("activate", (e) => {
   )
 })
 
-// The page sends the files it loaded before this worker took control.
-self.addEventListener("message", (e) => {
-  if (!Array.isArray(e.data)) return
-  const urls = e.data.filter((u) => typeof u === "string" && new URL(u).origin === location.origin && !new URL(u).searchParams.has("check"))
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(urls.map((u) => c.add(u).catch(() => {})))))
-})
-
 self.addEventListener("fetch", (e) => {
   const req = e.request
-  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return
-  if (new URL(req.url).searchParams.has("check")) return // the app's "is there a new version?" check always goes to the network, never cached
-  const navigation = req.mode === "navigate"
-  const ready = caches.open(CACHE)
-  const fresh = ready.then(async (cache) => {
-    const res = await fetch(req, navigation ? { cache: "no-cache" } : undefined)
-    if (res.ok) await cache.put(req, res.clone()).catch(() => {})
-    return res
-  })
-  // Keep background refreshes alive even when the cached response is returned immediately.
-  e.waitUntil(fresh.then(() => {}, () => {}))
-  e.respondWith(ready.then(async (cache) => {
-    const hit = await cache.match(req, { ignoreSearch: navigation })
-    if (navigation) {
-      return fresh.then((res) => res.ok ? res : hit || res)
-        .catch(() => hit || Response.error())
+  const url = new URL(req.url)
+  if (req.method !== "GET" || url.origin !== location.origin) return
+  if (url.searchParams.has("check") || url.pathname.startsWith("/api/")) return // update check and feedback: network only
+
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE)
+    // Pages: the saved app shell, instantly — no waiting on a weak signal. New versions arrive through
+    // the worker update (main.tsx reloads once the new version is fully saved).
+    if (req.mode === "navigate") {
+      const shell = await cache.match("/")
+      if (shell) return shell
     }
-    return hit || fresh.catch(() => Response.error())
-  }))
+    const hit = await cache.match(req, { ignoreSearch: req.mode === "navigate" })
+    if (hit) return hit
+    // Not saved (e.g. the very first visit, before the worker was ready): fetch it and keep it.
+    const res = await fetch(req)
+    if (res.ok) cache.put(req, res.clone()).catch(() => {})
+    return res
+  })())
 })

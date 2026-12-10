@@ -1,12 +1,40 @@
+import { createHash } from 'crypto'
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs'
 import path from 'path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import basicSsl from '@vitejs/plugin-basic-ssl'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+
+/** Writes every file of the build into dist/sw.js, with a version that changes whenever any file changes —
+ *  so the phone saves the whole app for offline, and each deploy installs as one complete new version. */
+function precacheList(): Plugin {
+  // Font subsets for scripts the app never shows (Cyrillic, Vietnamese, Greek) aren't saved; the browser fetches them online if ever needed.
+  const skip = /(^|\/)(sw\.js|_headers|_redirects)$|\.map$|-(cyrillic|vietnamese|greek)(-ext)?-wght/
+  return {
+    name: 'precache-list',
+    apply: 'build',
+    closeBundle() {
+      const dist = path.resolve(import.meta.dirname, 'dist')
+      const walk = (dir: string): string[] =>
+        readdirSync(dir).flatMap((f) => (statSync(path.join(dir, f)).isDirectory() ? walk(path.join(dir, f)) : [path.join(dir, f)]))
+      const files = walk(dist).map((f) => path.relative(dist, f).split(path.sep).join('/')).filter((f) => !skip.test(f)).sort()
+      const hash = createHash('sha256')
+      for (const f of files) hash.update(f).update(readFileSync(path.join(dist, f)))
+      const urls = ['/', ...files.filter((f) => f !== 'index.html').map((f) => `/${f}`)]
+      const sw = path.join(dist, 'sw.js')
+      const src = readFileSync(sw, 'utf8')
+        .replace('const VERSION = "dev"', `const VERSION = "${hash.digest('hex').slice(0, 12)}"`)
+        .replace('const PRECACHE = []', `const PRECACHE = ${JSON.stringify(urls)}`)
+      if (src.includes('"dev"') || src.includes('PRECACHE = []')) throw new Error('precache-list: placeholders not found in sw.js')
+      writeFileSync(sw, src)
+    },
+  }
+}
 
 // `npm run dev:https` serves over https with a self-signed certificate, so phones on the same Wi-Fi get a
 // secure address — browsers only allow copying pictures and sharing files on https (or localhost).
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), ...(mode === 'https' ? [basicSsl()] : [])],
+  plugins: [react(), tailwindcss(), precacheList(), ...(mode === 'https' ? [basicSsl()] : [])],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
 }))
