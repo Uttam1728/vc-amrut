@@ -182,7 +182,9 @@
 
 /* Sticky headers: frosted, fading into the content instead of a hard border,
    with a soft glow behind the title (saffron at night, cream by day). */
-.glow-header { isolation: isolate; }
+/* A real background too (same colour the ::before paints over the box): liquid glass doesn't see ::before,
+   so without it glass buttons in the header showed the rows scrolling under it. */
+.glow-header { isolation: isolate; background: var(--background); }
 .glow-header::before {
   content: ""; position: absolute; inset: 0 0 -1.25rem; z-index: -1; pointer-events: none;
   /* solid for the whole header (tall ones too — tabs under a search box), fading only in the strip below it */
@@ -219,6 +221,17 @@
 /* Crystal edge for cards: a light top rim and soft inner sheen — no blur, so swiping stays smooth. */
 .crystal { box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.10), inset 0 0 0 1px oklch(1 0 0 / 0.025), 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 28px -10px rgb(0 0 0 / 0.30) !important; }
 :root:not(.dark) .crystal { box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.95), 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 28px -12px oklch(0.3 0.03 60 / 0.22) !important; }
+/* Liquid glass on (⚙): the WebGL layer paints the surface, so drop our CSS frost under it. */
+/* Glass buttons closer than ~6px melt into one body (the kit's COHESION): keep neighbours 8px+ apart. */
+/* Tiles sit in grids that already have 8px gaps: leave them alone. */
+[data-glass-host]:not([data-glass-tile]) + [data-glass-host]:not([data-glass-tile]) { margin-inline-start: 0.5rem; }
+/* Sticky headers inside glass sheets take the saffron glass colour (glass.tsx SAFFRON, as it looks over the page). */
+:root { --glass-panel: #fffbf6; }
+.dark { --glass-panel: #1b1714; }
+[data-glass-host] .bg-popover\/95 { background-color: color-mix(in srgb, var(--glass-panel) 96%, transparent); }
+[data-glass-host] .bg-popover { background-color: var(--glass-panel); }
+/* :root:root beats `:root:not(.dark) .glass` (light theme), which kept painting the old frost under the new glass. */
+:root:root [data-glass-host].glass, :root:root nav[data-glass-host] { background: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent !important; box-shadow: none; }
 @media (prefers-reduced-transparency: reduce) { .glass { background: var(--popover) !important; backdrop-filter: none; -webkit-backdrop-filter: none; } }
 
 /* Desktop tooltips: hover a labelled icon button and a small label fades up after a short wait. */

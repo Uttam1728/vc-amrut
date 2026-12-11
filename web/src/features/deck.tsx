@@ -1,0 +1,395 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionValue, useReducedMotion, useTransform } from "motion/react"
+import { ChevronLeft, ChevronRight, GripVertical, Heart, ListOrdered, Shuffle } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer"
+import { cn } from "@/lib/utils"
+import { Glassy } from "@/components/glass"
+import { type Item, isSaved, quoteKey, toggleSaved, useTextSize } from "@/lib/store"
+import { VachRef, QuoteActions } from "@/features/quote-card"
+
+/**
+ * Two modes: ↔ cards (toss left or right, like a deck) and ↕ reels (up = next, down = previous).
+ * The top card tracks the finger 1:1 via a motion value (no React state per move); it lifts — bigger
+ * shadow — as it travels, and the card beneath grows into place from the same value so they never drift.
+ */
+/** `label`: the line under the Vachanamrut reference — topic › subtopic, just the subtopic, or nothing when it's already picked above. */
+export function Deck({ items, start, onIndex, link, label, onReorder }: {
+  items: Item[]; start: number; onIndex: (n: number) => void; link: (n: number) => string; label: (it: Item) => string | undefined
+  onReorder?: (items: Item[]) => void
+}) {
+  const textSize = useTextSize()
+  const identity = () => items.map((_, k) => k)
+  const [order] = useState(identity)
+  const [i, setI] = useState(() => Math.min(Math.max(start, 0), items.length - 1))
+  const [jump, setJump] = useState({ key: 0, shuffle: false })
+  const [sheet, setSheet] = useState(false)
+  const [pill, setPill] = useState<string | null>(null)
+  const [burst, setBurst] = useState(0)
+  const [topLong, setTopLong] = useState(false)
+  const px = useMotionValue(0)
+  const py = useMotionValue(0)
+  const reduce = useReducedMotion()
+  const topQuote = useRef<HTMLQuoteElement>(null)
+  const lastTap = useRef(0)
+  // Which card waits underneath: the next one, or — while dragging right/down — the previous one.
+  const [under, setUnder] = useState<"next" | "prev">("next")
+  const busy = useRef(false)
+  const n = items.length
+  const mv = (axis: "x" | "y") => (axis === "x" ? px : py)
+
+  const away = (axis: "x" | "y") => (axis === "y" ? Math.max(innerHeight, 600) : Math.max(innerWidth, 400)) * 1.2
+  const rotate = useTransform(px, [-300, 0, 300], [-10, 0, 10])
+  const progress = useTransform([px, py], ([a, b]: number[]) => Math.min(Math.max(Math.abs(a), Math.abs(b)) / 200, 1))
+  const scale1 = useTransform(progress, [0, 1], [0.95, 1])
+  const y1 = useTransform(progress, [0, 1], [9, 0])
+
+  const say = (text: string) => setPill(text)
+  useEffect(() => {
+    if (!pill) return
+    const t = setTimeout(() => setPill(null), 2200)
+    return () => clearTimeout(t)
+  }, [pill])
+
+  useEffect(() => onIndex(order[i]), [i, order]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // After the top card changes: the new top starts centred.
+  useLayoutEffect(() => {
+    px.set(0)
+    py.set(0)
+    busy.current = false
+  }, [i, jump.key]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Long quotes scroll inside the card: there an up/down drag scrolls the text, and the card moves
+  // up/down only when dragged by its header or footer. Sideways works anywhere.
+  useLayoutEffect(() => {
+    const el = topQuote.current
+    setTopLong(!!el && el.scrollHeight > el.clientHeight + 1)
+  }, [i, order, jump.key, textSize])
+
+  // First visit only: nudge the top card so the swipe is discoverable.
+  useEffect(() => {
+    if (items.length < 2 || localStorage.getItem("swipeHint")) return
+    say("← ↑ સ્વાઇપ કરો ↓ →")
+    const nudge = setTimeout(async () => {
+      if (reduce) return
+      await animate(px, -56, { type: "spring", duration: 0.45, bounce: 0 })
+      await animate(px, 0, { type: "spring", duration: 0.6, bounce: 0.35 })
+    }, 700)
+    localStorage.setItem("swipeHint", "1")
+    return () => clearTimeout(nudge)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Throw the top card off-screen: dir -1 (left/up) → next card, dir +1 (right/down) → previous card.
+  // Either way the card underneath is already the right one, so it simply grows into place. Endless both ways.
+  const toss = (dir: number, axis: "x" | "y" = "x", velocity = 0) => {
+    if (busy.current || n < 2) return false
+    busy.current = true
+    setUnder(dir < 0 ? "next" : "prev")
+    navigator.vibrate?.(6)
+    const done = () => (setI((i - dir + n) % n), setUnder("next"))
+    if (reduce) return done(), true
+    const edge = (axis === "y" ? innerHeight : innerWidth) * 0.8
+    const fly = animate(mv(axis), dir * away(axis), {
+      type: "spring", velocity, stiffness: 320, damping: 34,
+      onUpdate: (v) => Math.abs(v) > edge && (fly.stop(), done()),
+    })
+    return true
+  }
+  const jumpTo = (original: number) => {
+    setI(order.indexOf(original))
+    setJump({ key: jump.key + 1, shuffle: false })
+    setSheet(false)
+  }
+  // Shuffle = jump to a random card of this deck (never the current one); the deck keeps its order.
+  const randomCard = () => {
+    if (n < 2) return
+    const r = (i + 1 + Math.floor(Math.random() * (n - 1))) % n
+    setI(r)
+    setJump({ key: jump.key + 1, shuffle: true })
+    navigator.vibrate?.([8, 40, 8])
+  }
+
+  // One hand-rolled gesture for the whole card (the browser never gets to scroll it, so it can't steal swipes):
+  //  · sideways anywhere → left = next, right = previous
+  //  · up/down → scrolls a long quote's text first; past its end (or on a short quote) up = next, down = previous
+  // A swipe counts if it went 50px, was fast, or was a quick 20px flick.
+  type Gesture = { x0: number; y0: number; t0: number; axis?: "x" | "y"; s0: number; pts: { x: number; y: number; t: number }[] }
+  const g = useRef<Gesture | null>(null)
+  const inertia = useRef<{ stop: () => void } | null>(null)
+
+  const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if ((e.target as Element).closest("button,a,input") || busy.current) return
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* not a live pointer (e.g. synthetic) — bubbling still delivers moves */ }
+    inertia.current?.stop()
+    g.current = { x0: e.clientX, y0: e.clientY, t0: performance.now(), s0: topQuote.current?.scrollTop ?? 0, pts: [] }
+  }
+
+  const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const s = g.current
+    if (!s) return
+    const dx = e.clientX - s.x0, dy = e.clientY - s.y0
+    if (!s.axis) {
+      if (Math.hypot(dx, dy) < 8) return
+      s.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"
+    }
+    s.pts = [...s.pts.filter((p) => performance.now() - p.t < 100), { x: e.clientX, y: e.clientY, t: performance.now() }]
+    const give = n < 2 ? 0.15 : 1 // a lone card only gives a little
+    if (s.axis === "x") {
+      setUnder(dx > 0 ? "prev" : "next")
+      return px.set(dx * give)
+    }
+    const bq = topQuote.current
+    const max = bq ? bq.scrollHeight - bq.clientHeight : 0
+    if (!bq || max < 1) {
+      setUnder(dy > 0 ? "prev" : "next")
+      return py.set(dy * give)
+    }
+    const want = s.s0 - dy // text scrolls first; whatever is left over moves the card
+    bq.scrollTop = Math.max(0, Math.min(want, max))
+    const card = want < 0 ? -want * give : want > max ? -(want - max) * give : 0
+    if (card) setUnder(card > 0 ? "prev" : "next")
+    py.set(card)
+  }
+
+  const onPointerUp = () => {
+    const s = g.current
+    g.current = null
+    if (!s) return
+    if (!s.axis) return onTap()
+    const [a, b] = [s.pts[0], s.pts[s.pts.length - 1]]
+    const dt = a && b && b.t > a.t ? (b.t - a.t) / 1000 : 0
+    const vel = dt ? (s.axis === "x" ? b.x - a.x : b.y - a.y) / dt : 0
+    const off = s.axis === "x" ? px.get() : py.get()
+    const bq = topQuote.current
+    if (s.axis === "y" && Math.abs(off) < 1 && bq) {
+      // was scrolling the text: let it glide
+      const max = bq.scrollHeight - bq.clientHeight
+      inertia.current = reduce ? null : animate(bq.scrollTop, 0, {
+        type: "inertia", velocity: -vel, min: 0, max, power: 0.6, timeConstant: 300,
+        onUpdate: (v) => (bq.scrollTop = v),
+      })
+      return
+    }
+    const dir = Math.sign(off || vel)
+    const quick = performance.now() - s.t0 < 350 && Math.abs(off) > 20
+    if (Math.abs(off) > 50 || Math.abs(vel) > 250 || quick) {
+      if (dir && toss(dir, s.axis, vel)) return
+    }
+    const snap = reduce ? { duration: 0 } : ({ type: "spring", duration: 0.3, bounce: 0 } as const) // straight back
+    animate(px, 0, snap)
+    animate(py, 0, snap)
+  }
+
+  // Double-tap a card to add it to favorites (never removes — a second double-tap just replays the heart).
+  const onTap = () => {
+    const now = Date.now()
+    if (now - lastTap.current < 320) {
+      const it = items[order[i]]
+      if (!isSaved(it)) toggleSaved(it)
+      setBurst((b) => b + 1)
+      navigator.vibrate?.(10)
+      lastTap.current = 0
+    } else lastTap.current = now
+  }
+
+  const step = under === "prev" ? -1 : 1
+  const visible = [...new Set([0, 1, 2].map((d) => order[(((i + d * step) % n) + n) % n]))]
+  const enterFrom = { opacity: 0, scale: 0.98 }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col pb-0">
+      {/* progress */}
+      <div className={cn("mx-4 mt-2 h-0.5 overflow-hidden rounded-full bg-muted", items.length < 2 && "invisible")}>
+        <div
+          className="h-full origin-left bg-saffron transition-transform duration-200 ease-(--ease-out)"
+          style={{ transform: `scaleX(${(i + 1) / items.length})` }}
+        />
+      </div>
+
+      <motion.div
+        key={jump.key}
+        initial={jump.key && !reduce ? enterFrom : false}
+        animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+        className="relative mx-4 mt-2 mb-3 min-h-0 flex-1"
+      >
+        {visible
+          .map((k, depth) => {
+            const it = items[k]
+            const top = depth === 0
+            return (
+              <motion.figure
+                key={quoteKey(it.quote) + k}
+                aria-hidden={!top}
+                onPointerDown={top ? onPointerDown : undefined}
+                onPointerMove={top ? onPointerMove : undefined}
+                onPointerUp={top ? onPointerUp : undefined}
+                onPointerCancel={top ? onPointerUp : undefined}
+                style={
+                  top ? { x: px, y: py, rotate, zIndex: 3 }
+                  : depth === 1 ? { scale: scale1, y: y1, zIndex: 2 } : { scale: 0.9, y: 18, zIndex: 1 }
+                }
+                className={cn(
+                  "card-glow crystal absolute inset-0 flex origin-bottom flex-col rounded-3xl border bg-card p-6 pb-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(0,0,0,0.12)] select-none will-change-transform",
+                  !top && "pointer-events-none",
+                  top && "touch-none",
+                )}
+              >
+                <motion.div className="flex min-h-0 flex-1 flex-col" style={{ opacity: top ? 1 : depth === 1 ? progress : 0 }}>
+                  <div>
+                    <VachRef item={it} sub={label(it)} />
+                  </div>
+                  <blockquote
+                    ref={top ? topQuote : undefined}
+                    className={cn(
+                      "min-h-0 flex-1 touch-none overflow-hidden font-serif text-(length:--qs) leading-[1.9] text-card-foreground",
+                      top && topLong && "[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] pb-6",
+                    )}
+                  >
+                    {it.quote.text}
+                  </blockquote>
+                  <figcaption className="mt-3">
+                    <QuoteActions item={it} url={link(k)} />
+                  </figcaption>
+                </motion.div>
+              </motion.figure>
+            )
+          })
+          .reverse()}
+
+        {/* double-tap heart */}
+        {burst > 0 && (
+          <motion.div
+            key={burst}
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-20 grid place-items-center"
+            initial={{ opacity: 0, scale: 0.4 }}
+            animate={{ opacity: [0, 1, 1, 0], scale: [0.4, 1.15, 1, 1.1] }}
+            transition={{ duration: 0.85, times: [0, 0.25, 0.65, 1], ease: "easeOut" }}
+          >
+            <Heart className="size-24 fill-rose-500 text-rose-500 drop-shadow-[0_8px_24px_rgba(244,63,94,0.45)]" />
+          </motion.div>
+        )}
+
+        {/* hints + confirmations: a toast that springs in and morphs between messages */}
+        <div aria-live="polite" className="pointer-events-none absolute inset-x-0 -bottom-6 z-30 flex justify-center">
+          <AnimatePresence mode="popLayout">
+            {pill && (
+              <Glassy key={pill} size="sm" pull={false} className="font-medium">
+              <motion.span
+                key={pill}
+                layout
+                initial={reduce ? false : { opacity: 0, y: 10, scale: 0.9, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.95, filter: "blur(4px)" }}
+                transition={{ type: "spring", duration: 0.4, bounce: 0.25 }}
+                className="glass rounded-full px-3.5 py-1.5 text-xs font-medium text-foreground"
+              >
+                {pill}
+              </motion.span>
+              </Glassy>
+            )}
+          </AnimatePresence>
+        </div>
+      </motion.div>
+
+      {/* controls */}
+      <div className={cn("flex items-center justify-between px-2", items.length < 2 && "hidden")}>
+        <Button variant="ghost" size="icon" className="press size-10 text-muted-foreground" aria-label="કોઈ પણ એક · Random quote" onClick={randomCard}>
+          <Shuffle className="size-[18px]" />
+        </Button>
+        <Button variant="ghost" size="icon" className="press size-10" onClick={() => toss(1)} aria-label="પાછલું અમૃત બિંદુ">
+          <ChevronLeft className="size-5" />
+        </Button>
+        <Drawer open={sheet} onOpenChange={setSheet} showSwipeHandle>
+          <DrawerTrigger render={<Button variant="ghost" className="press h-10 min-w-20 gap-1.5 px-3 text-sm font-normal tabular-nums" aria-label="અમૃત બિંદુ પર જાઓ" />}>
+            <RollingNumber value={i + 1} /> <span className="text-muted-foreground">/ {items.length}</span>
+          </DrawerTrigger>
+          <JumpSheet items={items} current={order[i]} onJump={jumpTo} onReorder={onReorder} />
+        </Drawer>
+        <Button variant="ghost" size="icon" className="press size-10" onClick={() => toss(-1)} aria-label="આગલું અમૃત બિંદુ">
+          <ChevronRight className="size-5" />
+        </Button>
+        <Button variant="ghost" size="icon" className="press size-10 text-muted-foreground" onClick={() => setSheet(true)} aria-label="બધાં અમૃત બિંદુઓની યાદી">
+          <ListOrdered className="size-[18px]" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Digits roll on a drum to their new value, with a small overshoot (idea: transitions.dev "Number pop-in"). */
+function RollingNumber({ value }: { value: number }) {
+  const digits = String(value).split("")
+  return (
+    <span className="inline-flex leading-none tabular-nums" aria-label={String(value)}>
+      {digits.map((d, k) => (
+        // keyed from the right, so the ones column keeps its place when 9 → 10
+        <span key={digits.length - k} aria-hidden className="relative inline-block h-[1em] w-[1ch] overflow-hidden">
+          <span className="drum absolute inset-x-0 top-0 flex flex-col" style={{ transform: `translateY(${-Number(d)}em)` }}>
+            {"0123456789".split("").map((x) => <span key={x} className="h-[1em] text-center">{x}</span>)}
+          </span>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** Bottom sheet listing every card in the deck, grouped by subtopic. Tap to jump straight there. */
+function JumpSheet({ items, current, onJump, onReorder }: { items: Item[]; current: number; onJump: (k: number) => void; onReorder?: (items: Item[]) => void }) {
+  const currentRow = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    requestAnimationFrame(() => currentRow.current?.scrollIntoView({ block: "center" }))
+  }, [])
+  return (
+    <DrawerContent initialFocus={false} className="h-[85dvh] pb-[env(safe-area-inset-bottom,0px)]">
+      <DrawerHeader className="text-left">
+        <DrawerTitle>અમૃત બિંદુ પર જાઓ</DrawerTitle>
+        {onReorder && <p className="text-xs text-muted-foreground">ક્રમ બદલવા <GripVertical className="inline size-3.5 align-[-2px]" /> પકડીને ખેંચો</p>}
+      </DrawerHeader>
+      {onReorder ? (
+        // Your own list: drag the grip to reorder (idea: transitions.dev "To-do reorder"); rows make room as you drag.
+        <Reorder.Group axis="y" values={items} onReorder={onReorder} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-2 pb-4">
+          {items.map((it, k) => <ReorderRow key={quoteKey(it.quote)} item={it} n={k} current={k === current} onJump={() => onJump(k)} />)}
+        </Reorder.Group>
+      ) : (
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-2 pb-4">
+        {items.map((it, k) => (
+          <div key={quoteKey(it.quote) + k}>
+            {(k === 0 || items[k - 1].sub !== it.sub) && (
+              <p className="sticky top-0 z-10 bg-popover/95 px-3 pt-4 pb-2 text-xs font-medium text-muted-foreground backdrop-blur-sm">{it.sub}</p>
+            )}
+            {k > 0 && items[k - 1].sub === it.sub && <div aria-hidden className="mr-3 ml-[3.25rem] border-t" />}
+            <button
+              ref={k === current ? currentRow : undefined}
+              onClick={() => onJump(k)}
+              className={cn("press my-0.5 flex w-full items-baseline gap-3 rounded-xl px-3 py-3 text-left", k === current && "bg-saffron-soft")}
+            >
+              <span className="w-7 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{k + 1}</span>
+              <span className="line-clamp-2 font-serif text-base leading-relaxed">{it.quote.text}</span>
+            </button>
+          </div>
+        ))}
+      </div>
+      )}
+    </DrawerContent>
+  )
+}
+
+function ReorderRow({ item, n, current, onJump }: { item: Item; n: number; current: boolean; onJump: () => void }) {
+  const controls = useDragControls()
+  return (
+    <Reorder.Item value={item} dragListener={false} dragControls={controls}
+      whileDrag={{ scale: 1.02, boxShadow: "0 12px 28px -10px rgba(0,0,0,0.35)" }}
+      className={cn("relative my-0.5 flex items-center gap-1 rounded-xl bg-popover", current && "bg-saffron-soft")}>
+      <button onClick={onJump} className="press flex min-w-0 flex-1 items-baseline gap-3 px-3 py-3 text-left">
+        <span className="w-7 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{n + 1}</span>
+        <span className="line-clamp-2 font-serif text-base leading-relaxed">{item.quote.text}</span>
+      </button>
+      <span onPointerDown={(e) => controls.start(e)} aria-label="ખેંચીને ક્રમ બદલો" className="grid size-11 shrink-0 cursor-grab touch-none place-items-center text-muted-foreground active:cursor-grabbing">
+        <GripVertical className="size-4" />
+      </span>
+    </Reorder.Item>
+  )
+}

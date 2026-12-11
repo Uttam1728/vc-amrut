@@ -1,0 +1,6 @@
+# Hidden from ripgrep-based search (Claude's Grep/Glob) to save tokens. Git ignores this file's rules.
+# Still searchable by giving the exact path, e.g. grep -n 'pattern' data/subtopics.json
+data/subtopics.json
+parked/
+mockups/
+web/src/components/liquid-glass/

@@ -1,0 +1,373 @@
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { AnimatePresence, motion } from "motion/react"
+import { Share, CalendarDays, ChevronLeft, ChevronRight, Dices, History, MessageSquareWarning, Search, Share2, Bookmark, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
+import { GlassPanelLayer, GlassTile, Glassy } from "@/components/glass"
+import { matches } from "@/lib/translit"
+import { quoteCode } from "@/lib/quoteLinks"
+import { type Item, linkTo, nav, quoteKey, useGlass } from "@/lib/store"
+import { type Data, TOPICS, TODAY, todays, SAVED, VACHS, BOOK, vachRoute, vachNo, vachLabel, shortCode, type ByVach, vachCount, IMAGES } from "@/lib/data"
+import { HeaderButtons } from "@/features/nav"
+import { QuoteCard, DrawnCheck, FeedbackSheet } from "@/features/quote-card"
+
+export function Home({ data, byVach, unique, query, setQuery, searching, results, savedCount }: {
+  data: Data; byVach: ByVach; unique: Item[]; query: string; setQuery: (q: string) => void; searching: boolean
+  results: (Item & { where: string[] })[]; savedCount: number
+}) {
+  const q = query.trim()
+  const topics = Object.keys(data).filter((t) => !q || matches(t, q) || results.some((r) => r.topic === t))
+  const todayList = unique.length ? todays(unique) : []
+  const [picks] = useState(() => [...Object.keys(data)].sort(() => Math.random() - 0.5).slice(0, 4))
+  // six Vachanamruts to try — only ones with a few amrut bindu, so the deck isn't nearly empty
+  const [vachPicks] = useState(() => [...byVach.keys()].filter((n) => vachCount(byVach, n) >= 3).sort(() => Math.random() - 0.5).slice(0, 6).sort((a, b) => a - b))
+  const [feedback, setFeedback] = useState(false)
+  const last = new URLSearchParams(localStorage.getItem("last") ?? "")
+  const lastTopic = last.get("t")
+  const random = () => {
+    const it = unique[Math.floor(Math.random() * unique.length)]
+    const quotes = data[it.topic].find((s) => s.name === it.sub)!.quotes!
+    nav({ t: it.topic, s: it.sub, q: quotes.findIndex((x) => quoteKey(x) === quoteKey(it.quote)) + 1 })
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 pb-10 md:px-10 md:py-10">
+      {/* banner: the Vachanamrut being spoken — tells a first-time reader what this is */}
+      <header className="relative -mx-4 overflow-hidden rounded-b-3xl md:mx-0 md:rounded-3xl">
+        <img src={IMAGES.sabha.src} alt={IMAGES.sabha.alt} title="© BAPS Swaminarayan Sanstha · CC BY-SA 4.0 · Wikimedia Commons" className="h-64 w-full object-cover object-[65%_35%] md:h-80" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+        <div className="absolute right-2 top-[calc(env(safe-area-inset-top,0px)+0.5rem)] rounded-full bg-background/60 backdrop-blur-md md:hidden">
+          <HeaderButtons themeOnly onImage />
+        </div>
+        <div className="absolute inset-x-4 bottom-2 md:inset-x-8 md:bottom-6">
+          <p className="text-xs font-medium text-white/80">જય સ્વામિનારાયણ · {new Date().toLocaleDateString("gu-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-white md:text-5xl">વચનામૃત અમૃત બિંદુ</h1>
+          <p className="mt-1 hidden text-sm text-white/75 tabular-nums md:block">{Object.keys(data).length} વિષય · {unique.length} અમૃત બિંદુ</p>
+        </div>
+      </header>
+
+      {/* phone search (desktop has it in the sidebar) */}
+      <div className="glow-header sticky top-0 z-10 -mx-4 px-4 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-3 md:hidden">
+        <div className="relative isolate">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <SearchInput value={query} onChange={setQuery} placeholder="વિષય કે અમૃત બિંદુ શોધો… / English" className="h-11 rounded-xl pl-9" />
+        </div>
+      </div>
+
+      {!q && (
+        <div className="enter">
+          <InstallHint />
+          {todayList.length > 0 && <TodayCarousel items={todayList} />}
+
+          <div className="mt-3 grid grid-cols-3 gap-2 md:mt-4 md:gap-3">
+            {lastTopic && (lastTopic === SAVED || lastTopic === TODAY || vachNo(lastTopic) || lastTopic in data) ? (
+              <QuickLink href={linkTo({ t: lastTopic, s: last.get("s") ?? undefined, q: Number(last.get("q")) || undefined })} icon={<History className="size-[18px]" />} label="આગળ વાંચો" sub={vachNo(lastTopic) ? vachLabel(vachNo(lastTopic))[0] : lastTopic.split(" · ")[0]} />
+            ) : (
+              <QuickLink href={linkTo({ t: TOPICS })} icon={<History className="size-[18px]" />} label="વાંચવાનું શરૂ કરો" sub={`${Object.keys(data).length} વિષય`} />
+            )}
+            <QuickLink onClick={random} icon={<Dices className="size-[18px]" />} label="આજે શું વાંચું?" sub="એક અમૃત બિંદુ" />
+            <QuickLink href={linkTo({ t: SAVED })} icon={<Bookmark className="size-[18px]" />} label="સાચવેલાં" sub={`${savedCount} અમૃત બિંદુ`} />
+          </div>
+        </div>
+      )}
+
+      {topics.length > 0 && (
+        <>
+          <h3 className="mt-10 mb-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            {q ? "વિષયો" : "આજે વાંચવા જેવા વિષયો"}
+          </h3>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+            {(q ? topics : picks).map((t, n) => (
+              <GlassTile key={t}>
+              <a href={linkTo({ t })} onClick={() => setQuery("")}
+                style={{ animationDelay: `${Math.min(n * 12, 240)}ms` }}
+                className="press enter flex min-h-20 flex-col justify-between gap-2 rounded-2xl border bg-card p-3.5 transition-colors duration-150 hover:border-saffron/40">
+                <span className="text-base leading-snug font-medium">{t}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{data[t].length} પેટા વિષય</span>
+              </a>
+              </GlassTile>
+            ))}
+          </div>
+          {!q && (
+            <GlassTile>
+            <a href={linkTo({ t: TOPICS })}
+              className="press group mt-3 flex items-center justify-center gap-1.5 rounded-2xl border border-dashed py-3.5 text-sm font-medium text-saffron transition-colors duration-150 hover:border-saffron/50">
+              બધા {Object.keys(data).length} વિષયો જુઓ · Explore more
+              <ChevronRight className="size-4 transition-transform duration-200 ease-(--ease-out) group-hover:translate-x-0.5" />
+            </a>
+            </GlassTile>
+          )}
+        </>
+      )}
+
+      {!q && vachPicks.length > 0 && (
+        <>
+          <h3 className="mt-10 mb-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">આજે વાંચવા જેવાં વચનામૃત</h3>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3">
+            {vachPicks.map((n, k) => {
+              const [full, , title] = vachLabel(n)
+              return (
+                <GlassTile key={n}>
+                <a href={linkTo({ t: vachRoute(n) })} style={{ animationDelay: `${k * 12}ms` }}
+                  className="press enter flex min-h-24 flex-col justify-between gap-2 rounded-2xl border bg-card p-3.5 transition-colors duration-150 hover:border-saffron/40">
+                  <span>
+                    <span className="block text-sm font-medium text-saffron">{shortCode(full)}</span>
+                    <span className="mt-0.5 line-clamp-2 text-base leading-snug font-medium">{title}</span>
+                  </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{vachCount(byVach, n)} અમૃત બિંદુ</span>
+                </a>
+                </GlassTile>
+              )
+            })}
+          </div>
+          <GlassTile>
+          <a href={linkTo({ t: VACHS })}
+            className="press group mt-3 flex items-center justify-center gap-1.5 rounded-2xl border border-dashed py-3.5 text-sm font-medium text-saffron transition-colors duration-150 hover:border-saffron/50">
+            બધાં {BOOK.reduce((n, [, a, b]) => n + b - a + 1, 0)} વચનામૃત જુઓ
+            <ChevronRight className="size-4 transition-transform duration-200 ease-(--ease-out) group-hover:translate-x-0.5" />
+          </a>
+          </GlassTile>
+        </>
+      )}
+
+      {searching && <SearchResults q={q} results={results} />}
+      {q && !searching && !topics.length && <p className="py-16 text-center text-sm text-muted-foreground">કંઈ મળ્યું નહીં</p>}
+
+      {!q && (
+        <section className="mt-12 overflow-hidden rounded-3xl border bg-card md:grid md:grid-cols-[2fr_3fr]">
+          <img src={IMAGES.mahant.src} alt={IMAGES.mahant.alt} title="© BAPS Swaminarayan Sanstha · CC BY-SA 4.0 · Wikimedia Commons" loading="lazy" className="h-60 w-full object-cover object-[62%_35%] md:h-full" />
+          <div className="card-glow p-5 md:p-8">
+            <p className="text-xs font-medium tracking-wide text-saffron">વચનામૃત વિશે · About</p>
+            <h2 className="mt-2 font-serif text-2xl font-semibold tracking-tight">ભગવાન સ્વામિનારાયણની વાણી</h2>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              સંવત ૧૮૭૬ થી ૧૮૮૬ (ઈ.સ. ૧૮૧૯–૧૮૨૯) દરમિયાન ગઢડા, સારંગપુર, કારિયાણી, લોયા, પંચાળા, વરતાલ, અમદાવાદ વગેરે સ્થળે
+              ભગવાન સ્વામિનારાયણે આપેલા ૨૭૩ ઉપદેશો એટલે વચનામૃત. અહીં તેમાંથી {unique.length} અમૃત બિંદુ {Object.keys(data).length} વિષયોમાં ગોઠવેલાં છે.
+            </p>
+            <a href={linkTo({ t: TOPICS })}
+              className="press mt-5 inline-flex items-center gap-1 rounded-full bg-saffron px-4 py-2 text-sm font-medium text-white">
+              વાંચવાનું શરૂ કરો <ChevronRight className="size-4" />
+            </a>
+            <div className="mt-6 flex flex-wrap gap-2 border-t pt-4">
+              <ShareAppButton />
+              <Button variant="outline" className="press rounded-full" onClick={() => setFeedback(true)}>
+                <MessageSquareWarning className="size-4" /> સૂચન / ભૂલ જણાવો
+              </Button>
+            </div>
+            <FeedbackSheet open={feedback} onOpenChange={setFeedback} />
+
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+/** Search box with a ✕ that dissolves the text away (idea: transitions.dev "Input clear with dissolve"). */
+export function SearchInput({ value, onChange, placeholder, className }: { value: string; onChange: (v: string) => void; placeholder: string; className?: string }) {
+  const [clearing, setClearing] = useState(false)
+  const clear = () => {
+    setClearing(true)
+    setTimeout(() => (onChange(""), setClearing(false)), 150)
+  }
+  const glass = useGlass()
+  return (
+    <>
+      {/* liquid glass: an <input> can't hold the glass layer, so a glass shape with its corners sits behind it */}
+      {glass && (
+        <span data-glass-host="" aria-hidden className={cn("pointer-events-none !absolute inset-0 -z-10", className?.match(/\brounded-\S+/)?.[0] ?? "rounded-lg")}>
+          <GlassPanelLayer clear field />
+        </span>
+      )}
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} enterKeyHint="search"
+        className={cn(className, "pr-9 transition-[opacity,filter] duration-(--duration-quick)", glass && "bg-transparent dark:bg-transparent", clearing && "opacity-0 blur-[3px]")} />
+      <AnimatePresence>
+        {value && !clearing && (
+          <motion.button
+            key="clear" type="button" aria-label="શોધ સાફ કરો · Clear" onClick={clear}
+            initial={{ opacity: 0, scale: 0.6, filter: "blur(2px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            exit={{ opacity: 0, scale: 0.6, filter: "blur(2px)" }} transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
+            className="absolute top-1/2 right-1.5 -mt-4 grid size-8 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-4" />
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </>
+  )
+}
+
+/**
+ * iPhone/iPad Safari only: one-time hint to "Add to Home Screen" — Safari's own bar can't be hidden from a web page,
+ * but the installed app opens full screen. Hidden once dismissed, and never shown inside the installed app.
+ */
+function InstallHint() {
+  const [show, setShow] = useState(() => {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    const installed = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone
+    return ios && !installed && !localStorage.getItem("installHint")
+  })
+  if (!show) return null
+  const close = () => (localStorage.setItem("installHint", "1"), setShow(false))
+  return (
+    <div className="mt-3 flex items-start gap-3 rounded-2xl border border-saffron/30 bg-saffron-soft p-3.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-saffron text-white"><Share className="size-4" /></span>
+      <p className="min-w-0 flex-1 text-sm leading-relaxed">
+        <span className="font-semibold">એપ તરીકે ઉમેરો</span> — નીચે <Share className="inline size-3.5 align-[-2px] text-saffron" /> Share દબાવો, પછી
+        <span className="font-medium"> “Add to Home Screen”</span>. પછી આખી સ્ક્રીન પર ખૂલશે.
+      </p>
+      <button onClick={close} aria-label="બંધ કરો · Close" className="press -mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground">
+        <X className="size-4" />
+      </button>
+    </div>
+  )
+}
+
+/** Share the app itself (not one quote): phone share sheet, or copy the link with a drawn ✓. */
+export function ShareAppButton({ compact }: { compact?: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const url = `${location.origin}/`
+  const text = "વચનામૃતનાં અમૃત બિંદુ — વિષય પ્રમાણે વાંચો, સાચવો અને મિત્રોને મોકલો 🙏"
+  const go = async () => {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) return void navigator.share({ title: "વચનામૃત અમૃત બિંદુ", text, url }).catch(() => {})
+    await navigator.clipboard?.writeText(`${text}\n${url}`).catch(() => {})
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1600)
+  }
+  const icon = (
+    <span className="relative grid place-items-center">
+      <Share2 className={cn("swap size-4", copied && "swap-out")} />
+      <DrawnCheck on={copied} className="absolute size-4 text-saffron" />
+    </span>
+  )
+  if (compact)
+    return <button onClick={go} className="press inline-flex items-center gap-1.5 hover:text-foreground">{icon}{copied ? "લિંક કૉપિ થઈ" : "એપ શેર કરો"}</button>
+  return (
+    <Button variant="outline" onClick={go} className="press rounded-full">
+      {icon} {copied ? "લિંક કૉપિ થઈ" : "મિત્રોને એપ મોકલો"}
+    </Button>
+  )
+}
+
+/**
+ * Today's 5 on Home, swiped sideways (native scroll-snap: follows the finger, flings, works with a trackpad).
+ * Endless: two copies sit at each end; when a swipe settles on a copy, we jump (instantly) to the real card.
+ * One card per view on phones, two on desktop (with arrows). Tapping a card opens Today at that card.
+ */
+const CLONES = 2
+function TodayCarousel({ items }: { items: Item[] }) {
+  const n = items.length
+  const [at, setAt] = useState(0)
+  const track = useRef<HTMLDivElement>(null)
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const slides = [...items.slice(-CLONES), ...items, ...items.slice(0, CLONES)] // [4,5, 1..5, 1,2]
+  const step = () => (track.current?.firstElementChild as HTMLElement | null)?.offsetWidth || 1
+  const jump = (pos: number) => track.current && (track.current.scrollLeft = pos * step())
+
+  useLayoutEffect(() => void jump(CLONES), []) // start on the real first card
+  const onScroll = () => {
+    const el = track.current
+    if (!el) return
+    const pos = Math.round(el.scrollLeft / step())
+    setAt((((pos - CLONES) % n) + n) % n)
+    clearTimeout(settle.current)
+    settle.current = setTimeout(() => { // once the swipe has stopped on a copy, swap to the real card
+      const p = Math.round(el.scrollLeft / step())
+      if (p < CLONES) jump(p + n)
+      else if (p >= CLONES + n) jump(p - n)
+    }, 120)
+  }
+  const go = (pos: number) => track.current?.scrollTo({ left: pos * step(), behavior: "smooth" })
+  const posNow = () => Math.round((track.current?.scrollLeft ?? 0) / step())
+  const date = new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long" })
+  return (
+    <div className="relative mt-3 md:mt-8">
+      <div ref={track} onScroll={onScroll} aria-roledescription="carousel"
+        className="-mx-4 flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] md:mx-0 [&::-webkit-scrollbar]:hidden">
+        {slides.map((it, i) => {
+          const k = (((i - CLONES) % n) + n) % n
+          const copy = i < CLONES || i >= CLONES + n
+          return (
+            <div key={i} aria-hidden={copy || undefined} className="w-full shrink-0 snap-center px-4 md:w-1/2 md:snap-start md:px-1.5" aria-label={`${k + 1} / ${n}`}>
+              <a href={linkTo({ t: TODAY, q: k + 1 })} tabIndex={copy ? -1 : undefined}
+                className="card-glow crystal press group relative block h-full overflow-hidden rounded-3xl border bg-card p-5 pt-[5.5rem] md:p-7 md:pt-28">
+                <img src={IMAGES.manuscript.src} alt="" aria-hidden className="absolute inset-x-0 top-0 h-20 w-full object-cover object-[50%_30%] opacity-90 dark:opacity-50 [mask-image:linear-gradient(to_bottom,black_40%,transparent)] md:h-24" />
+                <p className="relative flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <CalendarDays className="size-3.5 text-saffron" /> આજનાં અમૃત બિંદુ · {date}
+                  <span className="ml-auto rounded-full bg-saffron-soft px-2 py-0.5 font-medium text-saffron tabular-nums">{k + 1} / {n}</span>
+                </p>
+                <blockquote className="mt-3 line-clamp-5 font-serif text-(length:--qs) leading-[1.9]">
+                  {i === CLONES
+                    ? it.quote.text.split(" ").map((w, j) => ( // words fade up one after another on the first card
+                        <Fragment key={j}><span className="reveal-word" style={{ animationDelay: `${Math.min(j * 25, 700)}ms` }}>{w}</span> </Fragment>
+                      ))
+                    : it.quote.text}
+                </blockquote>
+                <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
+                  <span className="truncate">{it.topic} › {it.sub} · {it.quote.vach}</span>
+                  <ChevronRight className="size-3.5 shrink-0 transition-transform duration-200 ease-(--ease-out) group-hover:translate-x-0.5" />
+                </p>
+              </a>
+            </div>
+          )
+        })}
+      </div>
+      {/* desktop arrows (no swipe with a mouse) — endless, so always available */}
+      {[-1, 1].map((d) => (
+        <Glassy key={d} className="!absolute !hidden !px-0 md:!grid">
+        <button onClick={() => go(posNow() + d)} aria-label={d < 0 ? "પાછલું" : "આગલું"}
+          className={cn("glass press absolute top-[calc(50%-0.75rem)] z-10 hidden size-10 -translate-y-1/2 place-items-center rounded-full md:grid",
+            d < 0 ? "-left-5" : "-right-5")}>
+          {d < 0 ? <ChevronLeft className="size-5" /> : <ChevronRight className="size-5" />}
+        </button>
+        </Glassy>
+      ))}
+      {/* dots: show where you are; tap to jump */}
+      <div className="mt-2.5 flex justify-center gap-1.5">
+        {items.map((_, k) => (
+          <button key={k} onClick={() => go(k + CLONES)} aria-label={`${k + 1} / ${n}`}
+            className={cn("h-1.5 rounded-full transition-[width,background-color] duration-200 ease-(--ease-out)", k === at ? "w-5 bg-saffron" : "w-1.5 bg-muted-foreground/30")} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function QuickLink({ href, onClick, icon, label, sub }: { href?: string; onClick?: () => void; icon: React.ReactNode; label: string; sub: string }) {
+  const cls = "press flex min-w-0 flex-col items-start gap-2 overflow-hidden rounded-2xl border bg-card p-3 text-left transition-colors duration-150 hover:border-foreground/20 md:flex-row md:items-center md:gap-3 md:p-4"
+  const body = (
+    <>
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted">{icon}</span>
+      <span className="w-full min-w-0">
+        <span className="block text-base leading-snug font-semibold">{label}</span>
+        <span className="mt-0.5 block truncate text-xs leading-snug text-muted-foreground">{sub}</span>
+      </span>
+    </>
+  )
+  return <GlassTile>{href ? <a href={href} className={cls}>{body}</a> : <button onClick={onClick} className={cls}>{body}</button>}</GlassTile>
+}
+
+function SearchResults({ q, results }: { q: string; results: (Item & { where: string[] })[] }) {
+  const [limit, setLimit] = useState(50)
+  useEffect(() => setLimit(50), [q])
+  const shown = results.slice(0, limit)
+  return (
+    <div className="mt-10 max-w-2xl">
+      <h3 className="mb-4 text-xs font-medium tracking-wide text-muted-foreground uppercase tabular-nums">
+        “{q}” · {results.length} અમૃત બિંદુ
+      </h3>
+      <div className="space-y-3 md:space-y-4">
+        {shown.map((r) => (
+          <QuoteCard key={quoteKey(r.quote)} item={r} url={linkTo({ a: quoteCode(r.quote) })} where={r.where} q={q} />
+        ))}
+      </div>
+      {results.length > limit && (
+        <Button variant="outline" className="press mt-8 w-full" onClick={() => setLimit(limit + 50)}>
+          વધુ બતાવો · {results.length - limit} બાકી
+        </Button>
+      )}
+    </div>
+  )
+}
+
+// ── Mobile flashcard deck ────────────────────────────────────────────────────

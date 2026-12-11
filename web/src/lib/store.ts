@@ -39,6 +39,12 @@ export function toggleTheme() {
   else (swap(), resume())
 }
 
+// ── Liquid glass (WebGL, from liquidglass.onemorethink.dev): off by default while we try it ──
+const readGlass = () => localStorage.getItem("glass") === "1"
+const glass = store("glasschange", readGlass)
+export const useGlass = glass.use
+export const toggleGlass = () => (localStorage.setItem("glass", readGlass() ? "0" : "1"), glass.emit())
+
 // ── Quote text size ──────────────────────────────────────────────────────
 // rem, so touch screens get them 12.5% larger too (default 1.125rem ≈ 20px on a phone)
 export const TEXT_SIZES = [1, 1.125, 1.25, 1.4, 1.6]
