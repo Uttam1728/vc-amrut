@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "dev:https": "vite --mode https --host"
+    "dev:https": "vite --mode https --host",
+    "test:offline": "node scripts/offline.check.mjs",
+    "deploy": "npm run build && npm run test:offline && npx wrangler pages deploy dist --project-name vachanamrut-amrutbindu --branch main"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -35,6 +37,7 @@
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "oxlint": "^1.90.0",
+    "puppeteer-core": "^26.1.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
   }

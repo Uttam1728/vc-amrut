@@ -14,11 +14,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       location.reload()
     }
   })
+  // The worker saves every file of the app on install (see public/sw.js), so offline works from the first visit.
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
-  // The first visit loads JS/CSS/fonts before the worker exists — hand it that list so offline works right away.
-  navigator.serviceWorker.ready.then((reg) =>
-    reg.active?.postMessage(performance.getEntriesByType('resource').map((e) => e.name)),
-  )
+  // Ask the browser not to clear the saved app when the phone runs low on space.
+  navigator.storage?.persist?.().catch(() => {})
 }
 
 createRoot(document.getElementById('root')!).render(
