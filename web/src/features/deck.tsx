@@ -9,7 +9,7 @@ import { type Item, isSaved, quoteKey, toggleSaved, useTextSize } from "@/lib/st
 import { VachRef, QuoteActions } from "@/features/quote-card"
 
 /**
- * Two modes: ↔ cards (toss left or right, like a deck) and ↕ reels (up = next, down = previous).
+ * ↔ cards only: toss left = next, right = previous, like a deck. (Up/down only scrolls a long quote's text.)
  * The top card tracks the finger 1:1 via a motion value (no React state per move); it lifts — bigger
  * shadow — as it travels, and the card beneath grows into place from the same value so they never drift.
  */
@@ -28,19 +28,17 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
   const [burst, setBurst] = useState(0)
   const [topLong, setTopLong] = useState(false)
   const px = useMotionValue(0)
-  const py = useMotionValue(0)
   const reduce = useReducedMotion()
   const topQuote = useRef<HTMLQuoteElement>(null)
   const lastTap = useRef(0)
-  // Which card waits underneath: the next one, or — while dragging right/down — the previous one.
+  // Which card waits underneath: the next one, or — while dragging right — the previous one.
   const [under, setUnder] = useState<"next" | "prev">("next")
   const busy = useRef(false)
   const n = items.length
-  const mv = (axis: "x" | "y") => (axis === "x" ? px : py)
 
-  const away = (axis: "x" | "y") => (axis === "y" ? Math.max(innerHeight, 600) : Math.max(innerWidth, 400)) * 1.2
+  const away = () => Math.max(innerWidth, 400) * 1.2
   const rotate = useTransform(px, [-300, 0, 300], [-10, 0, 10])
-  const progress = useTransform([px, py], ([a, b]: number[]) => Math.min(Math.max(Math.abs(a), Math.abs(b)) / 200, 1))
+  const progress = useTransform(px, (a) => Math.min(Math.abs(a) / 200, 1))
   const scale1 = useTransform(progress, [0, 1], [0.95, 1])
   const y1 = useTransform(progress, [0, 1], [9, 0])
 
@@ -56,12 +54,10 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
   // After the top card changes: the new top starts centred.
   useLayoutEffect(() => {
     px.set(0)
-    py.set(0)
     busy.current = false
   }, [i, jump.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Long quotes scroll inside the card: there an up/down drag scrolls the text, and the card moves
-  // up/down only when dragged by its header or footer. Sideways works anywhere.
+  // Long quotes scroll inside the card: an up/down drag scrolls the text. Sideways changes the card.
   useLayoutEffect(() => {
     const el = topQuote.current
     setTopLong(!!el && el.scrollHeight > el.clientHeight + 1)
@@ -70,7 +66,7 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
   // First visit only: nudge the top card so the swipe is discoverable.
   useEffect(() => {
     if (items.length < 2 || localStorage.getItem("swipeHint")) return
-    say("← ↑ સ્વાઇપ કરો ↓ →")
+    say("← સ્વાઇપ કરો →")
     const nudge = setTimeout(async () => {
       if (reduce) return
       await animate(px, -56, { type: "spring", duration: 0.45, bounce: 0 })
@@ -80,17 +76,17 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
     return () => clearTimeout(nudge)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Throw the top card off-screen: dir -1 (left/up) → next card, dir +1 (right/down) → previous card.
+  // Throw the top card off-screen: dir -1 (left) → next card, dir +1 (right) → previous card.
   // Either way the card underneath is already the right one, so it simply grows into place. Endless both ways.
-  const toss = (dir: number, axis: "x" | "y" = "x", velocity = 0) => {
+  const toss = (dir: number, velocity = 0) => {
     if (busy.current || n < 2) return false
     busy.current = true
     setUnder(dir < 0 ? "next" : "prev")
     navigator.vibrate?.(6)
     const done = () => (setI((i - dir + n) % n), setUnder("next"))
     if (reduce) return done(), true
-    const edge = (axis === "y" ? innerHeight : innerWidth) * 0.8
-    const fly = animate(mv(axis), dir * away(axis), {
+    const edge = innerWidth * 0.8
+    const fly = animate(px, dir * away(), {
       type: "spring", velocity, stiffness: 320, damping: 34,
       onUpdate: (v) => Math.abs(v) > edge && (fly.stop(), done()),
     })
@@ -112,7 +108,7 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
 
   // One hand-rolled gesture for the whole card (the browser never gets to scroll it, so it can't steal swipes):
   //  · sideways anywhere → left = next, right = previous
-  //  · up/down → scrolls a long quote's text first; past its end (or on a short quote) up = next, down = previous
+  //  · up/down → only scrolls a long quote's text; the card itself never moves up or down
   // A swipe counts if it went 50px, was fast, or was a quick 20px flick.
   type Gesture = { x0: number; y0: number; t0: number; axis?: "x" | "y"; s0: number; pts: { x: number; y: number; t: number }[] }
   const g = useRef<Gesture | null>(null)
@@ -141,15 +137,7 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
     }
     const bq = topQuote.current
     const max = bq ? bq.scrollHeight - bq.clientHeight : 0
-    if (!bq || max < 1) {
-      setUnder(dy > 0 ? "prev" : "next")
-      return py.set(dy * give)
-    }
-    const want = s.s0 - dy // text scrolls first; whatever is left over moves the card
-    bq.scrollTop = Math.max(0, Math.min(want, max))
-    const card = want < 0 ? -want * give : want > max ? -(want - max) * give : 0
-    if (card) setUnder(card > 0 ? "prev" : "next")
-    py.set(card)
+    if (bq && max >= 1) bq.scrollTop = Math.max(0, Math.min(s.s0 - dy, max)) // long quote: scroll its text
   }
 
   const onPointerUp = () => {
@@ -160,25 +148,24 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
     const [a, b] = [s.pts[0], s.pts[s.pts.length - 1]]
     const dt = a && b && b.t > a.t ? (b.t - a.t) / 1000 : 0
     const vel = dt ? (s.axis === "x" ? b.x - a.x : b.y - a.y) / dt : 0
-    const off = s.axis === "x" ? px.get() : py.get()
     const bq = topQuote.current
-    if (s.axis === "y" && Math.abs(off) < 1 && bq) {
-      // was scrolling the text: let it glide
-      const max = bq.scrollHeight - bq.clientHeight
-      inertia.current = reduce ? null : animate(bq.scrollTop, 0, {
-        type: "inertia", velocity: -vel, min: 0, max, power: 0.6, timeConstant: 300,
-        onUpdate: (v) => (bq.scrollTop = v),
-      })
+    if (s.axis === "y") {
+      // up/down only scrolls a long quote's text: let it glide
+      const max = bq ? bq.scrollHeight - bq.clientHeight : 0
+      if (bq && max >= 1 && !reduce)
+        inertia.current = animate(bq.scrollTop, 0, {
+          type: "inertia", velocity: -vel, min: 0, max, power: 0.6, timeConstant: 300,
+          onUpdate: (v) => (bq.scrollTop = v),
+        })
       return
     }
+    const off = px.get()
     const dir = Math.sign(off || vel)
     const quick = performance.now() - s.t0 < 350 && Math.abs(off) > 20
     if (Math.abs(off) > 50 || Math.abs(vel) > 250 || quick) {
-      if (dir && toss(dir, s.axis, vel)) return
+      if (dir && toss(dir, vel)) return
     }
-    const snap = reduce ? { duration: 0 } : ({ type: "spring", duration: 0.3, bounce: 0 } as const) // straight back
-    animate(px, 0, snap)
-    animate(py, 0, snap)
+    animate(px, 0, reduce ? { duration: 0 } : { type: "spring", duration: 0.3, bounce: 0 }) // straight back
   }
 
   // Double-tap a card to add it to favorites (never removes — a second double-tap just replays the heart).
@@ -227,7 +214,7 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
                 onPointerUp={top ? onPointerUp : undefined}
                 onPointerCancel={top ? onPointerUp : undefined}
                 style={
-                  top ? { x: px, y: py, rotate, zIndex: 3 }
+                  top ? { x: px, rotate, zIndex: 3 }
                   : depth === 1 ? { scale: scale1, y: y1, zIndex: 2 } : { scale: 0.9, y: 18, zIndex: 1 }
                 }
                 className={cn(

@@ -299,6 +299,16 @@ try {
     await swipe(320, 60); assert.equal(await deckNo(), a + 1, "swipe left")
     await swipe(60, 320); assert.equal(await deckNo(), a, "swipe right")
   })
+  await check("swipe up / down does NOT change the card", async () => {
+    const b = await (await page.$(`${TOP} blockquote`)).boundingBox()
+    const x = b.x + b.width / 2, a = await deckNo()
+    for (const [from, to] of [[b.y + b.height - 20, b.y + 20], [b.y + 20, b.y + b.height - 20]]) {
+      await page.mouse.move(x, from); await page.mouse.down()
+      for (let k = 1; k <= 8; k++) { await page.mouse.move(x, from + ((to - from) * k) / 8); await wait(16) }
+      await page.mouse.up(); await wait(900)
+      assert.equal(await deckNo(), a, "a vertical swipe changed the card")
+    }
+  })
   await check("shuffle jumps to a different card", async () => {
     const a = await deckNo(); await click('[aria-label="કોઈ પણ એક · Random quote"]'); await wait(800)
     assert.notEqual(await deckNo(), a)
