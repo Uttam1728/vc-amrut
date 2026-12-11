@@ -158,12 +158,24 @@ try {
     assert.ok(!(await has("એપ તરીકે ઉમેરો")))
     assert.equal(await page.evaluate(() => localStorage.getItem("installHint")), "1")
   })
-  await check("☀ theme button switches light ↔ dark", async () => {
+  // ☀ opens a small menu: theme (and the Liquid glass switch). Flip the theme there, then flip it back.
+  const flipTheme = async (trigger) => {
     const before = await dark()
-    await click('main header [aria-label*="થીમ"]'); await wait(600)
-    assert.notEqual(await dark(), before)
-    await click('main header [aria-label*="થીમ"]'); await wait(600)
-    assert.equal(await dark(), before)
+    await click(trigger); await wait(500)
+    await clickText(before ? "લાઇટ" : "ડાર્ક", "[data-slot=popover-content]"); await wait(600)
+    assert.notEqual(await dark(), before, "theme didn't change")
+    await clickText(before ? "ડાર્ક" : "લાઇટ", "[data-slot=popover-content]"); await wait(600)
+    assert.equal(await dark(), before, "theme didn't change back")
+    await esc()
+  }
+  await check("☀ menu switches light ↔ dark", () => flipTheme('main header [aria-label="સેટિંગ્સ · Settings"]'))
+  await check("☀ menu: Liquid glass switch turns on and off", async () => {
+    await click('main header [aria-label="સેટિંગ્સ · Settings"]'); await wait(500)
+    const state = () => page.$eval('[data-slot=popover-content] [role=switch]', (s) => s.getAttribute("aria-checked"))
+    const a = await state()
+    await click('[data-slot=popover-content] [role=switch]'); await wait(800); assert.notEqual(await state(), a, "switch didn't move")
+    await click('[data-slot=popover-content] [role=switch]'); await wait(800); assert.equal(await state(), a, "switch didn't move back")
+    await esc()
   })
   await check("search (Gujarati) shows matching quotes", async () => {
     await type("main input", "ભક્તિ")
@@ -244,10 +256,7 @@ try {
     await page.evaluate(() => document.querySelectorAll("main [role=tab]")[2].click()); await wait(900)
     assert.equal(await page.$eval("main [role=tab][aria-selected=true]", (t) => [...t.parentElement.children].indexOf(t)), 2)
   })
-  await check("☀ theme button on Topics", async () => {
-    const before = await dark(); await click('main [aria-label*="થીમ"]'); await wait(600)
-    assert.notEqual(await dark(), before); await click('main [aria-label*="થીમ"]'); await wait(600)
-  })
+  await check("☀ menu on Topics switches the theme", () => flipTheme('main [aria-label="સેટિંગ્સ · Settings"]'))
 
   console.log("\nPhone · A topic (offline)")
   await page.evaluate(() => document.querySelector("main section a").click()); await wait(900)
