@@ -619,6 +619,9 @@ export function GlassLayer({
       read: '',
       /** A scroll asked for the frame being drawn: the page went by as one piece, nothing behind the glass changed. */
       scrolled: false,
+      /** How far the page scrolled under glass pinned to the window since the engine last asked (CSS px): its mirror slides by this. */
+      mirrorDx: 0,
+      mirrorDy: 0,
       timer: 0,
       /** The glass this one melted into when the picture was taken (COHESION): left out of it. */
       near: undefined as Element[] | undefined,
@@ -979,6 +982,12 @@ export function GlassLayer({
           reflection: !clear ? undefined : {
             height: sh,
             live,
+            scrolled: () => {
+              if (!page.mirrorDx && !page.mirrorDy) return null
+              const s = { dx: page.mirrorDx, dy: page.mirrorDy }
+              page.mirrorDx = page.mirrorDy = 0
+              return s
+            },
             paint: (around, reach) => {
               const r = host.getBoundingClientRect()
               const box = { left: r.left + (r.width - w) / 2 - padX, top: r.top + (r.height - h) / 2 - padTop, width: w + 2 * padX + spare, height: h + padTop + padBottom }
@@ -1257,14 +1266,30 @@ export function GlassLayer({
     // read from where the glass now is, would show the page sliding the wrong way). A box that
     // scrolls under the glass is read as the page behind still glass is, and one that scrolls
     // elsewhere on the page is nothing to the glass: it draws nothing.
+    // Glass inside something pinned to the window (a fixed tab bar, a sticky header) stays put while the
+    // page scrolls under it, so what its rim mirrors changes with every scroll.
+    // The engine slides the mirror's picture by how far the page went, so each scroller's last position is kept.
+    let pinned = false
+    for (let el: Element | null = host; el && !pinned; el = el.parentElement) pinned = /^(fixed|sticky)$/.test(getComputedStyle(el).position)
+    const lastAt = new WeakMap<object, [number, number]>()
+    lastAt.set(window, [scrollX, scrollY])
+    const slid = (key: object, x: number, y: number) => {
+      const [x0, y0] = lastAt.get(key) ?? [x, y]
+      lastAt.set(key, [x, y])
+      page.mirrorDx += x - x0
+      page.mirrorDy += y - y0
+    }
     const onScroll = (e: Event) => {
       const box = e.target instanceof Element ? e.target : null
-      if (!box) page.scrolled = true
-      else if (box.contains(host)) page.stale = true
+      if (!box) {
+        page.scrolled = true
+        if (pinned) slid(window, scrollX, scrollY)
+      } else if (box.contains(host)) page.stale = true
       else {
         const a = box.getBoundingClientRect()
         const b = canvas.getBoundingClientRect()
         if (!(a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)) return
+        slid(box, box.scrollLeft, box.scrollTop) // a box scrolling under the glass moves what its rim mirrors too
       }
       view.repaint = true
       engine.wake()

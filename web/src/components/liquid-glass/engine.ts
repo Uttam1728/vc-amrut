@@ -137,7 +137,17 @@ export type GlassLens = {
    * rarely: when sizes and colours are re-read and when the canvas changes size, a few times a
    * second at most. `live` takes it again while the glass moves, too.
    */
-  reflection?: { paint: (around: CanvasRenderingContext2D, reach: number) => void; height: number; live?: boolean }
+  reflection?: {
+    paint: (around: CanvasRenderingContext2D, reach: number) => void
+    height: number
+    live?: boolean
+    /**
+     * Glass pinned to the window (a fixed tab bar) with the page scrolling under it: how far the page went
+     * since last asked (CSS px), or null. The picture slides along by that much and is taken again
+     * AROUND_SCROLL_EVERY apart, for what the scroll brought in.
+     */
+    scrolled?: () => { dx: number; dy: number } | null
+  }
   /** Fine-tuning of the look. Every field defaults to the kit's own value, noted in brackets. */
   tune?: {
     /** × rim light [1] and × its line's thickness [1]. */
@@ -1746,7 +1756,7 @@ function createEngine(): GlassEngine | null {
   const around = layer()
   if (!around.ctx) return null
   /** `busy`: a picture is due (or was taken) while something on the page moved or was lit: it is taken once all is still. */
-  type Mirrored = { pic: Picture; w: number; h: number; at: number; left: number; top: number; reach: number; due: boolean; timer: number; busy: boolean }
+  type Mirrored = { pic: Picture; w: number; h: number; at: number; left: number; top: number; reach: number; due: boolean; timer: number; busy: boolean; byScroll?: boolean }
   /** The pictures of the surroundings taken on this frame. */
   const pictured: Mirrored[] = []
   const mirrored = new Map<GlassView, Mirrored>()
@@ -1754,6 +1764,8 @@ function createEngine(): GlassEngine | null {
   const AROUND_SCALE = 0.5
   /** It is taken again this often, at most (ms). */
   const AROUND_EVERY = 400
+  /** For pinned glass while the page scrolls under it: the picture slides along each frame and is taken again this often (ms). */
+  const AROUND_SCROLL_EVERY = 150
   /**
    * While something on the page moves or is lit, a picture already taken is kept, at most this long
    * (ms), and taken again once all is still: taken half way, it would keep a neighbour lit by a
@@ -2495,11 +2507,21 @@ function createEngine(): GlassEngine | null {
       const aw = Math.max(2, Math.ceil((m.width + 2 * reach) * AROUND_SCALE))
       const ah = Math.max(2, Math.ceil((m.height + 2 * reach) * AROUND_SCALE))
       const now = performance.now()
+      // Pinned glass the page scrolled under: slide the picture with the page (cheap, every frame), and
+      // take it again soon for what came into view (AROUND_SCROLL_EVERY, not the usual wait).
+      const shift = a.w ? (f.scrolled?.() ?? null) : null
+      if (shift) {
+        a.left -= shift.dx
+        a.top -= shift.dy
+        a.due = true
+        a.byScroll = true
+      }
+      const every = a.byScroll ? AROUND_SCROLL_EVERY : AROUND_EVERY
       if (refresh || (f.live && repaint) || a.w !== aw || a.h !== ah || a.reach !== reach) a.due = true
-      if (a.due && a.w && busy && !f.live && now - a.at < AROUND_WAIT) {
+      if (a.due && a.w && !a.byScroll && busy && !f.live && now - a.at < AROUND_WAIT) {
         // It waits for all to be still (see AROUND_WAIT): the picture it has is kept meanwhile.
         a.busy = true
-      } else if (a.due && a.w && now - a.at < AROUND_EVERY) {
+      } else if (a.due && a.w && now - a.at < every) {
         if (!a.timer)
           a.timer = window.setTimeout(
             () => {
@@ -2508,10 +2530,11 @@ function createEngine(): GlassEngine | null {
               v.repaint = true
               wake()
             },
-            AROUND_EVERY - (now - a.at),
+            every - (now - a.at),
           )
       } else if (a.due) {
         a.due = false
+        a.byScroll = false
         if (around.canvas.width !== aw || around.canvas.height !== ah) {
           around.canvas.width = aw
           around.canvas.height = ah
