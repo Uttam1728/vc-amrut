@@ -10,6 +10,7 @@ import { quoteCode } from "@/lib/quoteLinks"
 import { type Item, linkTo, nav, quoteKey, useGlass } from "@/lib/store"
 import { type Data, TOPICS, TODAY, todays, SAVED, VACHS, BOOK, vachRoute, vachNo, vachLabel, shortCode, type ByVach, vachCount, IMAGES } from "@/lib/data"
 import { HeaderButtons } from "@/features/nav"
+import { ReminderCard } from "@/features/reminder"
 import { QuoteCard, DrawnCheck, FeedbackSheet } from "@/features/quote-card"
 
 export function Home({ data, byVach, unique, query, setQuery, searching, results, savedCount }: {
@@ -18,7 +19,7 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
 }) {
   const q = query.trim()
   const topics = Object.keys(data).filter((t) => !q || matches(t, q) || results.some((r) => r.topic === t))
-  const todayList = unique.length ? todays(unique) : []
+  const todayList = todays(data)
   const [picks] = useState(() => [...Object.keys(data)].sort(() => Math.random() - 0.5).slice(0, 4))
   // six Vachanamruts to try — only ones with a few amrut bindu, so the deck isn't nearly empty
   const [vachPicks] = useState(() => [...byVach.keys()].filter((n) => vachCount(byVach, n) >= 3).sort(() => Math.random() - 0.5).slice(0, 6).sort((a, b) => a - b))
@@ -58,6 +59,7 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
       {!q && (
         <div className="enter">
           <InstallHint />
+          <ReminderCard />
           {todayList.length > 0 && <TodayCarousel items={todayList} />}
 
           <div className="mt-3 grid grid-cols-3 gap-2 md:mt-4 md:gap-3">

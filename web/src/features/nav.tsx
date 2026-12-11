@@ -7,6 +7,7 @@ import { GlassLens } from "@/components/liquid-glass/glass-lens"
 import { GlassPanelLayer } from "@/components/glass"
 import { setTextSize, linkTo, toggleTheme, useDark, useTextSize, TEXT_SIZES, toggleGlass, useGlass } from "@/lib/store"
 import { HOME, TOPICS, TODAY, SAVED, VACHS, vachNo } from "@/lib/data"
+import { ReminderSwitch } from "@/features/reminder"
 
 /** Phone navigation lives at the bottom, in thumb reach. Topics count as "Home" — that's where you pick them. */
 export function TabBar({ current }: { current: string }) {
@@ -152,6 +153,7 @@ export function HeaderButtons({ themeOnly, onImage }: { themeOnly?: boolean; onI
             ))}
           </div>
         </div>
+        <ReminderSwitch />
         <GlassSwitch />
       </PopoverContent>
     </Popover>

@@ -92,7 +92,7 @@ export default function App() {
     if (!data) return []
     if (current === TODAY) {
       const groups = new Map<string, Item[]>()
-      for (const it of todays(unique)) groups.set(`${it.topic} › ${it.sub}`, [...(groups.get(`${it.topic} › ${it.sub}`) ?? []), it])
+      for (const it of todays(data)) groups.set(`${it.topic} › ${it.sub}`, [...(groups.get(`${it.topic} › ${it.sub}`) ?? []), it])
       return [...groups].map(([name, items]) => ({ name, items }))
     }
     // Saved: favorites first, then the student's own lists — each one shows up as a "subtopic".

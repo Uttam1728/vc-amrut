@@ -1,7 +1,8 @@
 # Daily notification: plan
 
 Goal: every morning, a notification with **today's amrut bindu** (the first of the app's "આજનાં અમૃત બિંદુ"). Tapping it opens Today in the app.
-Status: plan only, nothing built. Decisions needed from you are at the end.
+Status: **built** (see README "Daily reminder"). Decided: 9:00 AM India time for everyone · the first of today's 5 ·
+title "આજનું અમૃત બિંદુ 🌅" · switch in ⚙ plus a one-time card on Home. The rest of this file is the original plan.
 
 ## What works where
 

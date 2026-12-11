@@ -63,7 +63,7 @@ try {
     assert.ok(i < 120, `preview server didn't start:\n${serverLog}`); await wait(250)
   }
   const ctx = await browser.createBrowserContext() // fresh profile: nothing saved yet, like a new user
-  await ctx.overridePermissions(BASE, ["clipboard-read", "clipboard-write", "clipboard-sanitized-write"])
+  await ctx.overridePermissions(BASE, ["clipboard-read", "clipboard-write", "clipboard-sanitized-write", "notifications"])
   const errors = []
 
   // A page with the outside world recorded instead of performed: downloads (PDF, pictures), print, links to other apps.
@@ -395,6 +395,12 @@ try {
     await clickText("ડાર્ક", "[data-slot=popover-content]"); await wait(600); assert.equal(await dark(), true)
     await esc()
   })
+  await check("⚙ daily reminder: iPhone in Safari is told to add to Home Screen first", async () => {
+    await click('[aria-label="સેટિંગ્સ · Settings"]'); await wait(500)
+    const text = await page.$eval("[data-slot=popover-content]", (p) => p.textContent)
+    await esc()
+    assert.ok(text.includes("રોજ સવારે ૯ વાગ્યે") && text.includes("Add to Home Screen"), "reminder note missing")
+  })
 
   console.log("\nPhone · Vachanamrut (offline)")
   await go("#a=vachanamrut")
@@ -510,6 +516,17 @@ try {
     if (!(await count('[aria-label="મેનુ નાનું કરો · Collapse sidebar"]'))) await click('[aria-label="મેનુ ખોલો · Expand sidebar"]')
   })
   await check("app name goes Home", async () => { await click('aside a[aria-label="હોમ · Home"]'); await wait(700); assert.match(await hash(), /^#?$/) })
+  await check("daily reminder card: “Turn on” with no internet says so, nothing breaks", async () => {
+    await clickText("ચાલુ કરો · Turn on"); await wait(800)
+    assert.match(await page.$eval("main [aria-live]", (n) => n.textContent), /ઇન્ટરનેટ/)
+    await click('[aria-label="પછી · Not now"]'); await wait(300)
+    assert.ok(!(await has("ચાલુ કરો · Turn on")), "card didn't close")
+  })
+  await check("⚙ daily reminder switch is there and off", async () => {
+    await click('aside [aria-label="સેટિંગ્સ · Settings"]'); await wait(500)
+    assert.equal(await page.$eval('[role=switch][aria-label*="Daily reminder"]', (s) => s.getAttribute("aria-checked")), "false")
+    await esc()
+  })
 
   // ═════════════════════════ UPDATE ═════════════════════════
   console.log("\nUpdate")

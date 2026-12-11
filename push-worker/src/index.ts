@@ -1,0 +1,76 @@
+// vachanamrut-push — sends the daily reminder at 9:00 AM India time (cron in wrangler.toml).
+// Today's first amrut bindu, picked by the app's own code (web/src/lib/today.ts), so it always matches Today.
+// Subscriptions come from the app via web/functions/api/push.ts, in the shared D1 database.
+import { buildPushHTTPRequest } from "@pushforge/builder"
+import { canonicalQuotes, cleanText, indiaDay, todaysPicks } from "../../web/src/lib/today"
+
+type D1 = {
+  prepare(sql: string): { bind(...v: unknown[]): { run(): Promise<unknown>; all<T>(): Promise<{ results: T[] }> } }
+}
+type Env = { DB: D1; VAPID_PRIVATE: string; SEND_KEY?: string }
+type Sub = { endpoint: string; p256dh: string; auth: string }
+type Quote = { vachno: number; vach: string; text: string }
+
+const SITE = "https://vachanamrut-amrutbindu.pages.dev"
+const TITLE = "આજનું અમૃત બિંદુ 🌅"
+const indiaDate = (day: number) => new Date(day * 864e5).toISOString().slice(0, 10)
+
+/** Today's message: the first of today's 5, cut to fit a notification. */
+async function todaysMessage(day: number) {
+  const data = (await (await fetch(`${SITE}/subtopics.json`, { cf: { cacheTtl: 300 } } as RequestInit)).json()) as Record<string, { name: string; quotes?: Quote[] }[]>
+  const first = todaysPicks(canonicalQuotes(data), day)[0]
+  const text = cleanText(first.quote.text).trim()
+  const body = text.length > 150 ? `${text.slice(0, 147).trimEnd()}…` : text
+  // Declarative Web Push: newer iPhones show this on their own; others hand it to the app's sw.js "push" handler.
+  return { web_push: 8030, notification: { title: TITLE, body, navigate: `${SITE}/#a=today`, lang: "gu", tag: "today" } }
+}
+
+/** Send to everyone not yet sent today. `force` (a test): send again even if already sent today. */
+async function sendAll(env: Env, force = false) {
+  const day = indiaDay()
+  const today = indiaDate(day)
+  const payload = await todaysMessage(day)
+  const { results: subs } = await env.DB.prepare(
+    "SELECT endpoint, p256dh, auth FROM push_subs WHERE ? OR last_sent IS NULL OR last_sent <> ?",
+  ).bind(force ? 1 : 0, today).all<Sub>()
+
+  const count = { sent: 0, removed: 0, failed: 0 }
+  const errors = new Set<string>() // why sends failed (first few kinds), for the log / test
+  // ponytail: 20 at a time is plenty for hundreds of readers; past ~5,000, split the list across several cron runs.
+  for (let i = 0; i < subs.length; i += 20)
+    await Promise.all(subs.slice(i, i + 20).map(async (s) => {
+      try {
+        const req = await buildPushHTTPRequest({
+          privateJWK: env.VAPID_PRIVATE,
+          subscription: { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          message: { payload, adminContact: SITE, options: { ttl: 6 * 3600, urgency: "normal", topic: "today" } },
+        })
+        const r = await fetch(req.endpoint, { method: "POST", headers: req.headers, body: req.body })
+        if (r.ok) {
+          count.sent++
+          await env.DB.prepare("UPDATE push_subs SET last_sent = ?, fails = 0 WHERE endpoint = ?").bind(today, s.endpoint).run()
+        } else if (r.status === 404 || r.status === 410) { // turned off or app removed: forget it
+          count.removed++
+          await env.DB.prepare("DELETE FROM push_subs WHERE endpoint = ?").bind(s.endpoint).run()
+        } else throw new Error(`${new URL(s.endpoint).host} ${r.status} ${(await r.text()).slice(0, 120)}`)
+      } catch (e) {
+        count.failed++ // after 5 failed mornings in a row, drop it
+        if (errors.size < 3) errors.add(String((e as Error).message ?? e))
+        await env.DB.prepare("UPDATE push_subs SET fails = fails + 1 WHERE endpoint = ?").bind(s.endpoint).run()
+        await env.DB.prepare("DELETE FROM push_subs WHERE endpoint = ? AND fails >= 5").bind(s.endpoint).run()
+      }
+    }))
+  return { day: today, quote: payload.notification.body.slice(0, 40), ...count, of: subs.length, errors: [...errors] }
+}
+
+export default {
+  async scheduled(_: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+    ctx.waitUntil(sendAll(env).then((r) => console.log("daily reminder", JSON.stringify(r))))
+  },
+  // For the owner only: /send?key=… sends now (a test, ignores "already sent today"). Without the key: nothing.
+  async fetch(request: Request, env: Env) {
+    const url = new URL(request.url)
+    if (url.pathname !== "/send" || !env.SEND_KEY || url.searchParams.get("key") !== env.SEND_KEY) return new Response("Not found", { status: 404 })
+    return Response.json(await sendAll(env, true))
+  },
+}

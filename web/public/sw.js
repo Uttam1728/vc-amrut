@@ -47,3 +47,31 @@ self.addEventListener("fetch", (e) => {
     return res
   })())
 })
+
+// ── Daily reminder (9 AM, sent by push-worker/) ──────────────────────────────────────────────────────
+// The message is in Declarative Web Push form ({ web_push: 8030, notification: {…} }): newer iPhones show it
+// themselves even if this worker is asleep; everywhere else this handler shows the same notification.
+self.addEventListener("push", (e) => {
+  let n = {}
+  try { n = e.data?.json().notification ?? {} } catch { /* not JSON: show the default */ }
+  e.waitUntil(self.registration.showNotification(n.title || "આજનું અમૃત બિંદુ 🌅", {
+    body: n.body || "",
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
+    tag: n.tag || "today", // a newer reminder replaces an unread older one
+    lang: "gu",
+    data: { url: n.navigate || "/#a=today" },
+  }))
+})
+
+// Tapping it: bring the open app forward on Today, or open the app there.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close()
+  const url = new URL(e.notification.data?.url || "/#a=today", location.origin).href
+  e.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true })
+    const app = open.find((c) => new URL(c.url).origin === location.origin)
+    if (app) { await app.focus(); return app.navigate(url).catch(() => {}) }
+    return self.clients.openWindow(url)
+  })())
+})

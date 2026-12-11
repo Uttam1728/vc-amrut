@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 import { type Item, type Quote, quoteKey } from "@/lib/store"
-import { todaysPicks } from "@/lib/today"
+import { canonicalQuotes, todaysPicks } from "@/lib/today"
 
 type Subtopic = { name: string; count: number | null; quotes?: Quote[] }
 export type Data = Record<string, Subtopic[]>
@@ -13,7 +13,7 @@ export const TODAY = "આજનાં અમૃત બિંદુ · Today"
 export const TODAY_COUNT = 5
 
 /** Today's quotes: the same five for everyone on a given day — every quote once before any repeats (see today.ts). */
-export const todays = (all: Item[]) => todaysPicks(all)
+export const todays = (data: Data): Item[] => todaysPicks(canonicalQuotes(data))
 export const FAV = "♥ પસંદગી · Favorites"
 export const SAVED = "સાચવેલાં · Saved"
 export const ALL = "બધા"
