@@ -43,7 +43,8 @@ async function sendAll(env: Env, force = false) {
         const req = await buildPushHTTPRequest({
           privateJWK: env.VAPID_PRIVATE,
           subscription: { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          message: { payload, adminContact: SITE, options: { ttl: 6 * 3600, urgency: "normal", topic: "today" } },
+          // no "topic": Apple rejects it (400 BadWebPushTopic); the notification's own tag already replaces an older one
+          message: { payload, adminContact: SITE, options: { ttl: 6 * 3600, urgency: "normal" } },
         })
         const r = await fetch(req.endpoint, { method: "POST", headers: req.headers, body: req.body })
         if (r.ok) {
