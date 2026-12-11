@@ -61,7 +61,9 @@ try {
   }
   assert.equal(shown.length, 1, "no notification arrived")
   assert.equal(shown[0].title, "આજનું અમૃત બિંદુ 🌅")
-  assert.ok(firstToday?.replace(/\s+/g, " ").startsWith(shown[0].body.replace(/…$/, "").replace(/\s+/g, " ").slice(0, 60)), `not today's first quote:\n  notification: ${shown[0].body.slice(0, 60)}\n  today's 1st:  ${firstToday?.slice(0, 60)}`)
+  const [where, quote = ""] = shown[0].body.split("\n") // line 1: "વચનામૃત ગઢડા … ૨૭ · topic"; then the quote
+  assert.match(where, /^વચનામૃત .+ · .+/, `first line isn't “વચનામૃત <name> · <topic>”: ${where}`)
+  assert.ok(firstToday?.replace(/\s+/g, " ").startsWith(quote.replace(/…$/, "").replace(/\s+/g, " ").slice(0, 60)), `not today's first quote:\n  notification: ${quote.slice(0, 60)}\n  today's 1st:  ${firstToday?.slice(0, 60)}`)
   assert.match(shown[0].url, /#a=today$/)
   step(`notification arrived: “${shown[0].title}” — today's first amrut bindu, opens Today`)
 

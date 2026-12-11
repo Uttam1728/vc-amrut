@@ -3,6 +3,7 @@
 // Subscriptions come from the app via web/functions/api/push.ts, in the shared D1 database.
 import { buildPushHTTPRequest } from "@pushforge/builder"
 import { canonicalQuotes, cleanText, indiaDay, todaysPicks } from "../../web/src/lib/today"
+import { vachName } from "../../web/src/lib/vach"
 
 type D1 = {
   prepare(sql: string): { bind(...v: unknown[]): { run(): Promise<unknown>; all<T>(): Promise<{ results: T[] }> } }
@@ -19,8 +20,11 @@ const indiaDate = (day: number) => new Date(day * 864e5).toISOString().slice(0, 
 async function todaysMessage(day: number) {
   const data = (await (await fetch(`${SITE}/subtopics.json`, { cf: { cacheTtl: 300 } } as RequestInit)).json()) as Record<string, { name: string; quotes?: Quote[] }[]>
   const first = todaysPicks(canonicalQuotes(data), day)[0]
+  // Line 1: which Vachanamrut and the topic ("વચનામૃત ગઢડા અંત્ય ૨૭ · ભગવાનનો નિશ્ચય"); then the quote itself.
+  const where = `વચનામૃત ${vachName(first.quote.vach)} · ${first.topic}`
   const text = cleanText(first.quote.text).trim()
-  const body = text.length > 150 ? `${text.slice(0, 147).trimEnd()}…` : text
+  const room = 200 - where.length // phones show about 4–5 lines; the full quote is one tap away
+  const body = `${where}\n${text.length > room ? `${text.slice(0, room - 1).trimEnd()}…` : text}`
   // Declarative Web Push: newer iPhones show this on their own; others hand it to the app's sw.js "push" handler.
   return { web_push: 8030, notification: { title: TITLE, body, navigate: `${SITE}/#a=today`, lang: "gu", tag: "today" } }
 }
@@ -61,7 +65,7 @@ async function sendAll(env: Env, force = false) {
         await env.DB.prepare("DELETE FROM push_subs WHERE endpoint = ? AND fails >= 5").bind(s.endpoint).run()
       }
     }))
-  return { day: today, quote: payload.notification.body.slice(0, 40), ...count, of: subs.length, errors: [...errors] }
+  return { day: today, message: payload.notification.body, ...count, of: subs.length, errors: [...errors] }
 }
 
 export default {

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { type Item, type Quote, quoteKey } from "@/lib/store"
 import { canonicalQuotes, todaysPicks } from "@/lib/today"
+import { PLACES } from "@/lib/vach"
 
 type Subtopic = { name: string; count: number | null; quotes?: Quote[] }
 export type Data = Record<string, Subtopic[]>
@@ -56,15 +57,7 @@ export type ByVach = Map<number, Map<string, Item[]>>
 export const vachItems = (ts: Map<string, Item[]>) => [...new Map([...ts.values()].flat().map((i) => [quoteKey(i.quote), i])).values()]
 export const vachCount = (byVach: ByVach, n: number) => (byVach.has(n) ? vachItems(byVach.get(n)!).length : 0)
 
-// "ગ. મ. ૬૫" → "ગઢડા મધ્ય ૬૫" — the short codes the source uses, spelled out for students.
-const PLACES: Record<string, string> = {
-  "ગ. પ્ર.": "ગઢડા પ્રથમ", "ગ. મ.": "ગઢડા મધ્ય", "ગ. અં.": "ગઢડા અંત્ય", "લો.": "લોયા", "વર.": "વરતાલ",
-  "સા.": "સારંગપુર", "કા.": "કારિયાણી", "પં.": "પંચાળા", "અમ.": "અમદાવાદ",
-}
-export const vachName = (v: string) => {
-  const m = v.match(/^(.*?)\s*([૦-૯0-9]+)$/)
-  return m && PLACES[m[1]] ? `${PLACES[m[1]]} ${m[2]}` : v
-}
+export { vachName } from "@/lib/vach" // shared with the reminder sender
 
 /** Vachanamrut titles by number, e.g. 114 → "સંગશુદ્ધિનું" (from anirdesh.com's index). */
 // kept on globalThis so a dev hot-reload of this file doesn't blank them while the loaded data stays on screen
