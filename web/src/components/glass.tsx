@@ -57,20 +57,28 @@ export function Glassy({ children, ...p }: Omit<GlassButtonProps, "asChild" | "c
 /** Spread on a floating panel (sheet, menu, popover); put <GlassPanelLayer /> as its first child. */
 export const useGlassHost = () => (useGlass() ? { "data-glass-host": "" } : {})
 
-/** Frosted glass behind a panel's content — readable, no swelling under the finger. `clear` for thin bars (less tint, less frost). */
-export function GlassPanelLayer({ clear, field }: { clear?: boolean; field?: boolean }) {
+/**
+ * Frosted glass behind a panel's content — readable, no swelling under the finger. `clear` for thin bars (less tint, less frost).
+ * `frosted` for small menus (⚙ settings popover): see-through frost like the CSS `.glass` (62% / 70% cover, heavy blur),
+ * not the solid fill of tall reading sheets, which turned the menu solid black in dark mode.
+ */
+export function GlassPanelLayer({ clear, field, frosted }: { clear?: boolean; field?: boolean; frosted?: boolean }) {
   // Bars (tab bar): magnifying lens glass, lamp-lit, mostly clear. Fields (search): lamp-lit but no lens —
   // the lens bent the field's own 🔍 icon at its rim into a ghost copy.
   // mirror 0 on fields: the rim mirrored the hero photo's dark bottom above it as a black band; the saffron rim lights it instead.
   const bar = useSaffron({ light: 0.3, dark: 0.25 }, field ? 0.3 : 0.14, field ? { ...FROST, ...LAMP, mirror: 0, refraction: 0.4 } : LENS)
   // Sheets are read from: at 82% the page showed through as muddy smudges. Nearly solid frost; the lamp lights its rim.
   // 95% still showed the page's card behind as a faint box inside the sheet: opaque inside, glass only in the lit rim.
+  const SHEET: GlassOptics = { ...FROST, light: 0, rim: 0, fresnel: 0, reflection: 0, caustic: 0, inner: 0, bevel: 0, refraction: 0, mirror: 0 }
   const panel = useSaffron({ light: 1, dark: 1 },0.14, // Sheets: no lamp, no bend, no mirror — on a tall sheet the rim light ran its full height as glowing white tubes.
-    { ...FROST, light: 0, rim: 0, fresnel: 0, reflection: 0, caustic: 0, inner: 0, bevel: 0, refraction: 0, mirror: 0 })
+    SHEET)
+  const menu = useSaffron({ light: 0.7, dark: 0.62 }, 0.14, SHEET)
   if (!useGlass()) return null
   return clear
     ? <GlassLayer tint={bar.tint} swell={false} pull={false} optics={bar.optics} />
-    : <GlassLayer tint={panel.tint} blur={16} swell={false} pull={false} optics={panel.optics} />
+    : frosted
+      ? <GlassLayer tint={menu.tint} blur={22} swell={false} pull={false} optics={menu.optics} />
+      : <GlassLayer tint={panel.tint} blur={16} swell={false} pull={false} optics={panel.optics} />
 }
 
 /** A tile (link/button box that stays put): frosted glass that swells under the finger. Wraps its single child. */

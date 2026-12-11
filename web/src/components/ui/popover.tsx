@@ -42,7 +42,7 @@ function PopoverContent({
           {...useGlassHost()}
           {...props}
         >
-          <GlassPanelLayer />
+          <GlassPanelLayer frosted />
           <NoGlass value>{children}</NoGlass>
         </PopoverPrimitive.Popup>
       </PopoverPrimitive.Positioner>
