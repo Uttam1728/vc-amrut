@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react"
 import { type Item, type Quote, quoteKey } from "@/lib/store"
+import { todaysPicks } from "@/lib/today"
 
 type Subtopic = { name: string; count: number | null; quotes?: Quote[] }
 export type Data = Record<string, Subtopic[]>
@@ -11,14 +12,8 @@ export const TOPICS = "વિષયો · Topics" // tab only: the last topic yo
 export const TODAY = "આજનાં અમૃત બિંદુ · Today"
 export const TODAY_COUNT = 5
 
-/** Today's quotes: the same five for everyone on a given day, spread across the whole collection. */
-export function todays(all: Item[]) {
-  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5)
-  const picks: Item[] = []
-  // stepping by a large prime visits every quote before repeating, so the five are always different
-  for (let j = 0; picks.length < Math.min(TODAY_COUNT, all.length); j++) picks.push(all[(day * 7919 + j * 104729) % all.length])
-  return picks
-}
+/** Today's quotes: the same five for everyone on a given day — every quote once before any repeats (see today.ts). */
+export const todays = (all: Item[]) => todaysPicks(all)
 export const FAV = "♥ પસંદગી · Favorites"
 export const SAVED = "સાચવેલાં · Saved"
 export const ALL = "બધા"
