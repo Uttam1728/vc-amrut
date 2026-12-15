@@ -399,7 +399,7 @@ try {
     await click('[aria-label="સેટિંગ્સ · Settings"]'); await wait(500)
     const text = await page.$eval("[data-slot=popover-content]", (p) => p.textContent)
     await esc()
-    assert.ok(text.includes("રોજ સવારે ૯ વાગ્યે") && text.includes("Add to Home Screen"), "reminder note missing")
+    assert.ok(text.includes("રોજ સવારે રિમાઇન્ડર") && text.includes("Add to Home Screen"), "reminder note missing")
   })
 
   console.log("\nPhone · Vachanamrut (offline)")

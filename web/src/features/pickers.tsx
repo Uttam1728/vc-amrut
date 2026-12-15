@@ -6,7 +6,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from 
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { matches } from "@/lib/translit"
-import { useDesktop } from "@/lib/data"
+import { useDesktop, TODAY, L } from "@/lib/data"
 
 type PickerProps = { label: string; items: string[]; value: string; onChange: (v: string) => void; count: (v: string) => number | null }
 
@@ -63,7 +63,7 @@ export function SheetPicker({ label, items, value, onChange, count, asTitle }: P
       <Drawer open={open} onOpenChange={(o) => (setOpen(o), o || setQ(""))} showSwipeHandle>
         {asTitle ? (
           <DrawerTrigger aria-label={label} className="glass press flex h-11 max-w-full min-w-0 items-center gap-1.5 rounded-2xl pr-3 pl-4 text-left outline-none">
-            <span className="truncate text-[0.9375rem] font-semibold tracking-tight">{value.split(" · ")[0]}</span>
+            <span className="truncate text-[0.9375rem] font-semibold tracking-tight">{value === TODAY ? L().today : value.split(" · ")[0]}</span>
             <ChevronDown className="size-4 shrink-0 text-saffron" />
           </DrawerTrigger>
         ) : (

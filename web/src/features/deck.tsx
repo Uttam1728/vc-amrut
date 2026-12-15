@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { Glassy } from "@/components/glass"
 import { type Item, isSaved, quoteKey, toggleSaved, useTextSize } from "@/lib/store"
 import { VachRef, QuoteActions } from "@/features/quote-card"
+import { L } from "@/lib/data"
 
 /**
  * ↔ cards only: toss left = next, right = previous, like a deck. (Up/down only scrolls a long quote's text.)
@@ -286,19 +287,19 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
         <Button variant="ghost" size="icon" className="press size-10 text-muted-foreground" aria-label="કોઈ પણ એક · Random quote" onClick={randomCard}>
           <Shuffle className="size-[18px]" />
         </Button>
-        <Button variant="ghost" size="icon" className="press size-10" onClick={() => toss(1)} aria-label="પાછલું અમૃત બિંદુ">
+        <Button variant="ghost" size="icon" className="press size-10" onClick={() => toss(1)} aria-label={L().prev}>
           <ChevronLeft className="size-5" />
         </Button>
         <Drawer open={sheet} onOpenChange={setSheet} showSwipeHandle>
-          <DrawerTrigger render={<Button variant="ghost" className="press h-10 min-w-20 gap-1.5 px-3 text-sm font-normal tabular-nums" aria-label="અમૃત બિંદુ પર જાઓ" />}>
+          <DrawerTrigger render={<Button variant="ghost" className="press h-10 min-w-20 gap-1.5 px-3 text-sm font-normal tabular-nums" aria-label={`${L().one} પર જાઓ`} />}>
             <RollingNumber value={i + 1} /> <span className="text-muted-foreground">/ {items.length}</span>
           </DrawerTrigger>
           <JumpSheet items={items} current={order[i]} onJump={jumpTo} onReorder={onReorder} />
         </Drawer>
-        <Button variant="ghost" size="icon" className="press size-10" onClick={() => toss(-1)} aria-label="આગલું અમૃત બિંદુ">
+        <Button variant="ghost" size="icon" className="press size-10" onClick={() => toss(-1)} aria-label={L().next}>
           <ChevronRight className="size-5" />
         </Button>
-        <Button variant="ghost" size="icon" className="press size-10 text-muted-foreground" onClick={() => setSheet(true)} aria-label="બધાં અમૃત બિંદુઓની યાદી">
+        <Button variant="ghost" size="icon" className="press size-10 text-muted-foreground" onClick={() => setSheet(true)} aria-label={L().list}>
           <ListOrdered className="size-[18px]" />
         </Button>
       </div>
@@ -332,7 +333,7 @@ function JumpSheet({ items, current, onJump, onReorder }: { items: Item[]; curre
   return (
     <DrawerContent initialFocus={false} className="h-[85dvh] pb-[env(safe-area-inset-bottom,0px)]">
       <DrawerHeader className="text-left">
-        <DrawerTitle>અમૃત બિંદુ પર જાઓ</DrawerTitle>
+        <DrawerTitle>{L().one} પર જાઓ</DrawerTitle>
         {onReorder && <p className="text-xs text-muted-foreground">ક્રમ બદલવા <GripVertical className="inline size-3.5 align-[-2px]" /> પકડીને ખેંચો</p>}
       </DrawerHeader>
       {onReorder ? (

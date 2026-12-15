@@ -1,5 +1,6 @@
 // Small app-wide state kept in localStorage / the URL hash, exposed as React hooks.
 import { useSyncExternalStore } from "react"
+import { SV_BASE } from "./vato"
 
 export type Quote = { no: number; vach: string; vachno: number; text: string }
 export type Item = { topic: string; sub: string; quote: Quote }
@@ -59,13 +60,26 @@ export const setTextSize = (n: number) => {
   size.emit()
 }
 
+// ── Which book: Vachanamrut or Swamini Vato. The whole app follows it (main.tsx remounts App on a switch). ──
+export type BookId = "vach" | "sv"
+export const readBook = (): BookId => (localStorage.getItem("book") === "sv" ? "sv" : "vach")
+const bookStore = store("bookchange", readBook)
+export const useBook = bookStore.use
+export const setBook = (b: BookId) => void (b !== readBook() && (localStorage.setItem("book", b), bookStore.emit()))
+
 // ── Saved quotes ─────────────────────────────────────────────────────────
 export const quoteKey = (q: Quote) => `${q.vachno}|${q.text.slice(0, 60)}`
 let saved: Item[] = JSON.parse(localStorage.getItem("saved") ?? "[]")
 const savedStore = store("savedchange", () => saved)
 export const useSaved = savedStore.use
 export const isSaved = (item: Item) => saved.some((s) => quoteKey(s.quote) === quoteKey(item.quote))
-export const reorderSaved = (items: Item[]) => (saved = items, localStorage.setItem("saved", JSON.stringify(saved)), savedStore.emit())
+/** A reorder of only some items (Saved filtered to one book): they take the others' places in turn; hidden ones stay put. */
+const mergeOrder = (all: Item[], next: Item[]) => {
+  const moved = new Set(next.map((i) => quoteKey(i.quote)))
+  let k = 0
+  return all.map((i) => (moved.has(quoteKey(i.quote)) ? next[k++] : i))
+}
+export const reorderSaved = (items: Item[]) => (saved = mergeOrder(saved, items), localStorage.setItem("saved", JSON.stringify(saved)), savedStore.emit())
 export function toggleSaved(item: Item) {
   const k = quoteKey(item.quote)
   saved = saved.some((s) => quoteKey(s.quote) === k) ? saved.filter((s) => quoteKey(s.quote) !== k) : [item, ...saved]
@@ -84,7 +98,8 @@ export function toggleFavVach(n: number) {
 }
 
 // ── Route in the hash: #a=<short code>, or legacy #t=<topic>&s=<subtopic>&q=<card number> ──
-export type Route = { a?: string; t?: string; s?: string; q?: number }
+// b=sv: a Swamini Vato link (opens that book). Links made before Swamini Vato have no b and are Vachanamrut.
+export type Route = { a?: string; t?: string; s?: string; q?: number; b?: BookId }
 let routeCache = { hash: "\0", route: {} as Route }
 function readRoute(): Route {
   const h = location.hash.slice(1)
@@ -93,7 +108,8 @@ function readRoute(): Route {
   if (h && !h.includes("=")) route = { t: decodeURIComponent(h) } // old #<topic> links
   else if (h) {
     const p = new URLSearchParams(h)
-    route = { a: p.get("a") ?? undefined, t: p.get("t") ?? undefined, s: p.get("s") ?? undefined, q: Number(p.get("q")) || undefined }
+    route = { a: p.get("a") ?? undefined, t: p.get("t") ?? undefined, s: p.get("s") ?? undefined, q: Number(p.get("q")) || undefined,
+      b: p.get("b") === "sv" ? "sv" : undefined }
   }
   routeCache = { hash: h, route }
   return route
@@ -104,7 +120,13 @@ export const formatRoute = (r: Route) =>
   new URLSearchParams(Object.entries(r).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString()
 let encodeRoute = (r: Route): Route => r
 export const setRouteEncoder = (encoder: (r: Route) => Route) => { encodeRoute = encoder }
-const format = (r: Route) => formatRoute(encodeRoute(r))
+/** Mark Swamini Vato links: one vat's page by its number, anything else by the book you're in. */
+const withBook = (r: Route): Route => {
+  const v = /^v(\d+)$/.exec(r.t ?? "")
+  const sv = v ? Number(v[1]) > SV_BASE : readBook() === "sv"
+  return { ...r, b: sv ? "sv" : undefined }
+}
+const format = (r: Route) => formatRoute(withBook(encodeRoute(r)))
 /** Push a new view (back button works), or quietly replace (e.g. card position while swiping). */
 export function nav(r: Route, replace = false) {
   if (r.t) localStorage.setItem("last", formatRoute(r)) // "continue where you left off" on Home
@@ -112,7 +134,7 @@ export function nav(r: Route, replace = false) {
   // Share links use the quote code; a view's position stays relative to that view.
   if (replace) {
     const view = encodeRoute({ t: r.t, s: r.s })
-    const hash = r.q !== undefined && !r.a ? formatRoute({ ...view, q: r.q }) : format(r)
+    const hash = r.q !== undefined && !r.a ? formatRoute(withBook({ ...view, q: r.q })) : format(r)
     history.replaceState(null, "", "#" + hash)
   }
   else location.hash = format(r)
@@ -126,7 +148,7 @@ const listStore = store("listschange", () => lists)
 export const useLists = listStore.use
 const saveLists = (next: List[]) => (lists = next, localStorage.setItem("lists", JSON.stringify(lists)), listStore.emit())
 export const createList = (name: string) => lists.some((l) => l.name === name) || saveLists([...lists, { name, items: [] }])
-export const reorderList = (name: string, items: Item[]) => saveLists(lists.map((l) => (l.name === name ? { ...l, items } : l)))
+export const reorderList = (name: string, items: Item[]) => saveLists(lists.map((l) => (l.name === name ? { ...l, items: mergeOrder(l.items, items) } : l)))
 export const deleteList = (name: string) => saveLists(lists.filter((l) => l.name !== name))
 export const inList = (l: List, item: Item) => l.items.some((s) => quoteKey(s.quote) === quoteKey(item.quote))
 export const toggleInList = (name: string, item: Item) =>
@@ -135,7 +157,9 @@ export const toggleInList = (name: string, item: Item) =>
 
 // ── Share ────────────────────────────────────────────────────────────────
 /** What goes with the picture card: a friendly note + the link (the card itself carries the quote). */
-export const shareNote = (topic: string) => `"${topic}" વિષય પર વચનામૃતનું આ અમૃત બિંદુ મને ગમ્યું. તમે પણ અહીં વાંચી શકો 👉`
+export const shareNote = (topic: string, sv = readBook() === "sv") =>
+  sv ? `"${topic}" વિષય પર સ્વામીની વાતોની આ વાત મને ગમી. તમે પણ અહીં વાંચી શકો 👉`
+    : `"${topic}" વિષય પર વચનામૃતનું આ અમૃત બિંદુ મને ગમ્યું. તમે પણ અહીં વાંચી શકો 👉`
 const enc = encodeURIComponent
 export const shareTargets = (topic: string, url: string) => ({
   WhatsApp: `https://wa.me/?text=${enc(`${shareNote(topic)} ${url}`)}`,

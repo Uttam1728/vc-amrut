@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils"
 import { Glassy } from "@/components/glass"
 import { matches } from "@/lib/translit"
 import { createQuoteLinks } from "@/lib/quoteLinks"
-import { type Item, type Route, useFavVachs, linkTo, formatRoute, setRouteEncoder, nav, quoteKey, useLists, useRoute, useSaved } from "@/lib/store"
-import { type Data, type Section, HOME, TOPICS, TODAY, TODAY_COUNT, todays, FAV, SAVED, VACHS, vachNo, vachLabel, shortCode, type ByVach, vachItems, titles, total, sortAZ, IMAGES } from "@/lib/data"
+import { type Item, type Route, type BookId, useFavVachs, linkTo, formatRoute, setRouteEncoder, nav, quoteKey, useLists, useRoute, useSaved, readBook, setBook } from "@/lib/store"
+import { type Data, type Section, HOME, TOPICS, TODAY, TODAY_COUNT, todays, FAV, SAVED, VACHS, vachNo, vachLabel, shortCode, type ByVach, vachItems, titles, total, sortAZ, images, L, isSV, vatoToData } from "@/lib/data"
 import { useUpdateReady } from "@/lib/updateReady"
-import { TabBar, SideRail, SideLink, HeaderButtons } from "@/features/nav"
+import { TabBar, SideRail, SideLink, HeaderButtons, BookSwitch } from "@/features/nav"
 import { TopicView } from "@/features/topic-view"
 import { FeedbackSheet } from "@/features/quote-card"
 import { Home, SearchInput, ShareAppButton } from "@/features/home"
@@ -29,14 +29,21 @@ export default function App() {
   const lists = useLists()
   const favVachs = useFavVachs()
   const [sideFeedback, setSideFeedback] = useState(false)
+  const book = readBook()
+  useEffect(() => void (document.title = book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : "વચનામૃત અમૃત બિંદુ · Vachanamrut Amrut Bindu"), [book])
+  // Saved shows the book you're in; "બધાં" shows both (saved quotes keep their full text, so the other book needn't load)
+  const [savedBook, setSavedBook] = useState<BookId | "all">(book)
   const updateReady = useUpdateReady()
   // Sidebar can fold to an icon rail. First visit: folded on short screens (a phone turned sideways), open otherwise; then your choice is kept.
   const [folded, setFolded] = useState(() => { const v = localStorage.getItem("sideFolded"); return v ? v === "1" : innerHeight < 560 })
   const toggleSide = () => setFolded((f) => (localStorage.setItem("sideFolded", f ? "0" : "1"), !f))
 
   useEffect(() => {
-    Promise.all([fetch("/subtopics.json").then((r) => r.json()), fetch("/vach.json").then((r) => r.json())]).then(([d, t]: [Data, Record<string, string>]) => {
-      Object.assign(titles, t)
+    const load = book === "sv"
+      ? fetch("/vato.json").then((r) => r.json()).then(vatoToData)
+      : Promise.all([fetch("/subtopics.json").then((r) => r.json()), fetch("/vach.json").then((r) => r.json())])
+          .then(([d, t]: [Data, Record<string, string>]) => (Object.assign(titles, t), d))
+    load.then((d: Data) => {
       // Quotes cut out of dialogue keep the speech's closing quote mark with no opening one (86 on the source) — drop it.
       for (const subs of Object.values(d))
         for (const s of subs)
@@ -47,7 +54,10 @@ export default function App() {
       setShortRoutes(links.routes)
       setData(sorted)
     })
-  }, [])
+  }, [book])
+
+  // A link into the other book switches to it (main.tsx then starts the app afresh with that book).
+  useEffect(() => { if ((urlRoute.b ?? "vach") !== book && (urlRoute.b || urlRoute.a || (urlRoute.t && urlRoute.t !== "random"))) setBook(urlRoute.b ?? "vach") }, [urlRoute, book])
 
   // Every quote once (some are filed under two subtopics on the source site).
   const unique = useMemo(() => {
@@ -96,16 +106,18 @@ export default function App() {
       return [...groups].map(([name, items]) => ({ name, items }))
     }
     // Saved: favorites first, then the student's own lists — each one shows up as a "subtopic".
-    if (current === SAVED)
+    if (current === SAVED) {
+      const keep = (it: Item) => savedBook === "all" || (isSV(it.quote.vachno) ? "sv" : "vach") === savedBook
       return [
-        { name: FAV, items: saved }, ...lists,
+        { name: FAV, items: saved.filter(keep) }, ...lists.map((l) => ({ ...l, items: l.items.filter(keep) })),
         ...favVachs.filter((n) => byVach.has(n)).map((n) => ({ name: `${shortCode(vachLabel(n)[0])} · ${vachLabel(n)[2]}`, items: vachItems(byVach.get(n)!), vach: true })),
       ].filter((s) => s.items.length)
+    }
     if (current === HOME || current === TOPICS || current === VACHS) return []
     // one Vachanamrut: its amrut bindu grouped by topic, the topic with the most first
     if (vachNo(current)) return [...byVach.get(vachNo(current))!].sort((a, b) => b[1].length - a[1].length).map(([name, items]) => ({ name, items }))
     return data[current].map((s) => ({ name: s.name, items: s.quotes?.map((quote) => ({ topic: current, sub: s.name, quote })) }))
-  }, [data, current, unique, saved, lists, byVach, favVachs])
+  }, [data, current, unique, saved, lists, byVach, favVachs, savedBook])
 
   const q = query.trim()
   const searching = q.length >= 2 && !/[a-z]/i.test(q) // English input filters topic names only
@@ -144,8 +156,8 @@ export default function App() {
           <div className="flex items-start justify-between">
             {/* app name = home link (like most apps' logo) */}
             <a href="#" onClick={() => setQuery("")} className="press min-w-0 rounded-md" aria-label="હોમ · Home">
-              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase short:hidden">Vachanamrut</p>
-              <p className="mt-1 truncate text-lg font-semibold tracking-tight short:mt-0">વચનામૃત અમૃત બિંદુ</p>
+              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase short:hidden">{L().en}</p>
+              <p className="mt-1 truncate text-lg font-semibold tracking-tight short:mt-0">{L().app}</p>
             </a>
             <div className="-mr-2 flex shrink-0 items-center">
               <HeaderButtons />
@@ -154,9 +166,10 @@ export default function App() {
               </Button>
             </div>
           </div>
+          <BookSwitch />
           <div className="relative isolate">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <SearchInput value={query} onChange={setQuery} placeholder="વિષય કે અમૃત બિંદુ શોધો…" className="h-9 pl-8" />
+            <SearchInput value={query} onChange={setQuery} placeholder={`વિષય કે ${L().one} શોધો…`} className="h-9 pl-8" />
           </div>
         </div>
         <ScrollArea className="min-h-0 flex-1">
@@ -164,8 +177,8 @@ export default function App() {
             {!q && (
               <>
                 <SideLink t={HOME} current={current} icon={<House className="size-4" />} label="હોમ" />
-                <SideLink t={VACHS} current={vachNo(current) ? VACHS : current} icon={<ScrollText className="size-4" />} label="વચનામૃત" />
-                <SideLink t={TODAY} current={current} icon={<CalendarDays className="size-4" />} label="આજનાં અમૃત બિંદુ" count={TODAY_COUNT} />
+                <SideLink t={VACHS} current={vachNo(current) ? VACHS : current} icon={<ScrollText className="size-4" />} label={L().tab} />
+                <SideLink t={TODAY} current={current} icon={<CalendarDays className="size-4" />} label={L().today} count={TODAY_COUNT} />
                 <SideLink t={SAVED} current={current} icon={<Bookmark className="size-4" />} label="સાચવેલાં" count={savedCount} />
                 {/* your lists, right under Saved (Favorites first) */}
                 {[...(saved.length ? [{ name: FAV, n: saved.length }] : []), ...lists.map((l) => ({ name: l.name, n: l.items.length }))].map((l) => {
@@ -217,6 +230,7 @@ export default function App() {
             route={{ ...route, t: current }}
             pickerItems={pickerItems}
             pickerCount={pickerCount}
+            savedFilter={current === SAVED ? [savedBook, setSavedBook] : undefined}
           />
         )}
       </main>
@@ -245,10 +259,10 @@ export default function App() {
 function LoadingSkeleton() {
   return (
     <div aria-busy="true" className="relative grid h-full min-h-[60dvh] place-items-center overflow-hidden">
-      <img src={IMAGES.manuscript.src} alt="" className="absolute inset-0 size-full scale-105 object-cover opacity-35 blur-[2px]" />
+      <img src={images().manuscript.src} alt="" className="absolute inset-0 size-full scale-105 object-cover opacity-35 blur-[2px]" />
       <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/70 to-background" />
       <div className="relative text-center">
-        <p className="font-serif text-4xl font-semibold tracking-tight md:text-5xl">વચનામૃત</p>
+        <p className="font-serif text-4xl font-semibold tracking-tight md:text-5xl">{L().name}</p>
         <p className="mt-3 text-sm text-muted-foreground motion-safe:animate-pulse">ખૂલે છે…</p>
       </div>
     </div>

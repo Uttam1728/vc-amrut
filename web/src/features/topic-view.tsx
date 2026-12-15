@@ -4,15 +4,16 @@ import { Share, LoaderCircle, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight,
 import { cn } from "@/lib/utils"
 import { pdfFile, printPdf, sharePdf, wantsPdfFile } from "@/lib/print"
 import { quoteCode } from "@/lib/quoteLinks"
-import { type Item, type Route, reorderList, reorderSaved, linkTo, nav, quoteKey } from "@/lib/store"
-import { type Section, TODAY, FAV, SAVED, ALL, VACHS, vachNo, vachLabel, setLastVach, vachName, titles, vachUrl, sectionCount, useDesktop } from "@/lib/data"
+import { type Item, type Route, type BookId, reorderList, reorderSaved, linkTo, nav, quoteKey } from "@/lib/store"
+import { type Section, TODAY, FAV, SAVED, ALL, VACHS, vachNo, vachLabel, setLastVach, refName, titles, vachUrl, sectionCount, useDesktop, isSV, L } from "@/lib/data"
 import { HeaderButtons } from "@/features/nav"
 import { Picker, SheetPicker } from "@/features/pickers"
 import { QuoteCard } from "@/features/quote-card"
 import { Deck } from "@/features/deck"
 
-export function TopicView({ title, sections, route, pickerItems, pickerCount }: {
+export function TopicView({ title, sections, route, pickerItems, pickerCount, savedFilter }: {
   title: string; sections: Section[]; route: Route; pickerItems: string[]; pickerCount: (t: string) => number | null
+  savedFilter?: [BookId | "all", (b: BookId | "all") => void] // Saved only: which book's saved quotes to show
 }) {
   const desktop = useDesktop()
   const inAll = sections.filter((s) => !s.vach) // saved Vachanamruts are picked one at a time, never mixed into "all"
@@ -22,7 +23,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount }: 
   const vno = vachNo(title) // one Vachanamrut: the second picker filters by topic
   if (vno) setLastVach(vno)
   const back = vno > 0 && (
-    <a href={linkTo({ t: VACHS })} aria-label="પાછા · બધાં વચનામૃત" data-tip="બધાં વચનામૃત"
+    <a href={linkTo({ t: VACHS })} aria-label={`પાછા · બધાં ${L().pages}`} data-tip={`બધાં ${L().pages}`}
       className="press -ml-2.5 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground md:hidden">
       <ChevronLeft className="size-5" />
     </a>
@@ -32,16 +33,17 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount }: 
   const allCount = vno ? dedupe(sections.flatMap((s) => s.items ?? [])).length : sectionCount(inAll)
   const link = (n: number) => linkTo({ a: quoteCode(items[n].quote) })
   const [vachFull, , vachTitle] = vno ? vachLabel(vno) : ["", "", ""]
-  const heading = title === TODAY ? "આજનાં અમૃત બિંદુ" : title === SAVED ? "સાચવેલાં" : vno ? `વચનામૃત ${vachFull}` : title
+  const heading = title === TODAY ? L().today : title === SAVED ? "સાચવેલાં" : vno ? `${L().name} ${vachFull}` : title
   const meta =
     title === TODAY ? new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long", year: "numeric" })
-    : vno ? `${vachTitle} · ${sections.length} વિષય · ${allCount} અમૃત બિંદુ`
-    : `${sections.length} પેટા વિષય · ${sectionCount(sections)} અમૃત બિંદુ`
-  const subLabel = title === SAVED ? "યાદી" : vno ? "વિષય" : "પેટા વિષય"
+    : vno ? (isSV(vno) ? `${sections.length} વિષય` : `${vachTitle} · ${sections.length} વિષય · ${allCount} ${L().unit}`)
+    : `${sections.length} ${L().sub} · ${sectionCount(sections)} ${L().unit}`
+  const subLabel = title === SAVED ? "યાદી" : vno ? "વિષય" : L().sub
   // the line under the reference on each card, same on phone and desktop: what the picker doesn't already say
   const cardLabel = (it: Item) =>
     vno ? (sub ? it.sub : `${it.topic} › ${it.sub}`) : title === SAVED || (title === TODAY && !sub) ? `${it.topic} › ${it.sub}` : sub ? undefined : it.sub
-  const fullText = vno > 0 && (
+  // Swamini Vato cards already hold the whole vat, so there's no "read in full" link
+  const fullText = vno > 0 && !isSV(vno) && (
     <a href={vachUrl(vno)} target="_blank" rel="noreferrer" aria-label="પૂરું વચનામૃત વાંચો" data-tip="પૂરું વચનામૃત વાંચો"
       className="press inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full px-2.5 text-sm text-muted-foreground hover:text-foreground md:h-8 md:border md:px-3">
       <BookOpen className="size-4" /><span className="hidden md:inline">પૂરું વચનામૃત</span><ArrowUpRight className="hidden size-3.5 opacity-60 md:inline" />
@@ -49,9 +51,11 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount }: 
   )
 
   const empty =
-    title === SAVED && !sections.length ? (
+    title === SAVED && !sections.length && savedFilter?.[0] !== "all" && savedFilter?.[0] !== undefined ? (
+      <Empty>{savedFilter[0] === "sv" ? "સ્વામીની વાતો" : "વચનામૃત"}માંથી હજી કંઈ સાચવ્યું નથી. બીજા ગ્રંથમાં સાચવેલાં જોવા ઉપર “બધાં” દબાવો.</Empty>
+    ) : title === SAVED && !sections.length ? (
       <Empty>
-        હજી કંઈ સાચવ્યું નથી. અમૃત બિંદુ પર <Heart className="inline size-4 align-[-2px]" /> દબાવો (કે કાર્ડ પર બે વાર ટૅપ કરો), અથવા{" "}
+        હજી કંઈ સાચવ્યું નથી. {L().one} પર <Heart className="inline size-4 align-[-2px]" /> દબાવો (કે કાર્ડ પર બે વાર ટૅપ કરો), અથવા{" "}
         <ListPlus className="inline size-4 align-[-2px]" /> થી તમારી પોતાની યાદી બનાવો — દા.ત. “પરીક્ષા”. બધું આ ફોનમાં જ સચવાય છે.
       </Empty>
     ) : !ready ? (
@@ -68,7 +72,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount }: 
       sections: shown.map((s) => ({
         name: shown.length > 1 ? s.name : undefined,
         quotes: (s.items ?? []).map((it) => ({
-          reference: `વચનામૃત ${vachName(it.quote.vach)}`,
+          reference: refName(it.quote),
           title: titles[it.quote.vachno],
           where: title === SAVED || title === TODAY || vno ? `${it.topic} › ${it.sub}` : undefined,
           text: it.quote.text,
@@ -84,17 +88,18 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount }: 
       <div className="flex min-h-12 items-center justify-between gap-2 pt-1.5 pr-1 pl-4">
         {title === TODAY ? (
           <p className="truncate text-base font-semibold tracking-tight">
-            આજનાં અમૃત બિંદુ <span className="font-normal text-muted-foreground">· {new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long" })}</span>
+            {L().today} <span className="font-normal text-muted-foreground">· {new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long" })}</span>
           </p>
         ) : vno ? (
           <div className="flex min-w-0 items-center">{back}<p className="min-w-0 truncate text-base font-semibold tracking-tight">
-            {vachFull} <span className="font-normal text-muted-foreground">· {vachTitle}</span>
+            {isSV(vno) ? `${L().name} ${vachFull}` : vachFull} {!isSV(vno) && <span className="font-normal text-muted-foreground">· {vachTitle}</span>}
           </p></div>
         ) : (
           <SheetPicker asTitle label="વિષય" items={pickerItems} value={title} onChange={(t) => nav({ t })} count={pickerCount} />
         )}
         <div className="flex shrink-0 items-center">{fullText}{pdfButton}<HeaderButtons /></div>
       </div>
+      {savedFilter && <div className="px-4 pt-1 pb-1"><SavedFilter value={savedFilter} /></div>}
       {title !== TODAY && sections.length > 1 && (
       <div className="px-4 pt-1 pb-1">
         <SheetPicker
@@ -142,13 +147,14 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount }: 
             </a>
           ) : vno > 0 && (
             <a href={linkTo({ t: VACHS })} className="press inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-              <ChevronLeft className="size-4" /> બધાં વચનામૃત
+              <ChevronLeft className="size-4" /> બધાં {L().pages}
             </a>
           )}
           <h2 className="mt-1 font-serif text-4xl leading-tight font-semibold tracking-tight short:text-2xl">{sub ?? heading}</h2>
+          {savedFilter && <div className="mt-4 max-w-md"><SavedFilter value={savedFilter} /></div>}
           <div className="mt-3 flex items-center gap-3 short:mt-1.5">
             <p className="text-sm text-muted-foreground tabular-nums">
-              {sub ? `${subLabel} ${idx + 1} / ${sections.length} · ${items.length} અમૃત બિંદુ` : meta}
+              {sub ? `${subLabel} ${idx + 1} / ${sections.length} · ${items.length} ${L().unit}` : meta}
             </p>
             {!empty && <PdfButton onExport={exportPdf} labelled />}
             {fullText}
@@ -245,6 +251,22 @@ function PdfButton({ onExport, labelled }: { onExport: () => Promise<void | File
         </motion.span>
       </AnimatePresence>
     </motion.button>
+  )
+}
+
+/** Saved: બધાં / વચનામૃત / સ્વામીની વાતો — starts on the book you're in; only changes this list. */
+function SavedFilter({ value: [on, set] }: { value: [BookId | "all", (b: BookId | "all") => void] }) {
+  const opts = [["all", "બધાં"], ["vach", "વચનામૃત"], ["sv", "સ્વામીની વાતો"]] as const
+  return (
+    <div role="radiogroup" aria-label="ગ્રંથ · Book" className="flex rounded-full bg-muted p-0.5 text-sm">
+      {opts.map(([b, label]) => (
+        <button key={b} role="radio" aria-checked={on === b} onClick={() => (set(b), nav({ t: SAVED }, true))}
+          className={cn("press flex-1 rounded-full px-3 py-1.5 whitespace-nowrap transition-colors duration-150",
+            on === b ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+          {label}
+        </button>
+      ))}
+    </div>
   )
 }
 

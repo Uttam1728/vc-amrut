@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils"
 import { GlassLens } from "@/components/liquid-glass/glass-lens"
 import { GlassTile } from "@/components/glass"
 import { matches } from "@/lib/translit"
-import { toggleFavVach, useFavVachs, linkTo, useGlass } from "@/lib/store"
-import { type Data, SAVED_VACHS, BOOK, asciiDigits, vachRoute, vachLabel, shortCode, lastVach, type ByVach, vachCount, titles, total, IMAGES } from "@/lib/data"
+import { toggleFavVach, useFavVachs, linkTo, useGlass, readBook } from "@/lib/store"
+import { type Data, SAVED_VACHS, parts, asciiDigits, vachRoute, vachLabel, shortCode, lastVach, type ByVach, vachCount, titles, total, images, L, SV_OTHER } from "@/lib/data"
 import { HeaderButtons } from "@/features/nav"
 import { SearchInput } from "@/features/home"
 
@@ -26,25 +26,41 @@ const TOPIC_GROUPS: [string, string[]][] = [
     "દેશકાળાદિક આઠ", "શાસ્ત્ર", "વિધિનિષેધ"]],
 ]
 
+/** Swamini Vato's 52 categories, grouped the same way. */
+const SV_GROUPS: [string, string[]][] = [
+  ["ભગવાન", ["સર્વોપરી ભગવાન", "પ્રત્યક્ષ ભગવાન", "ભગવાનની મહત્તા", "ભગવાનનો મહિમા", "ભગવાનનું દિવ્ય સ્વરૂપમાં નિશ્ચય",
+    "ભગવાનના સ્વરૂપમાં દિવ્યભાવ અને મનુષ્યભાવ", "ભગવાન કર્તા-હર્તા", "ભગવાનની દયા-કરુણા-કૃપા", "ભગવાનનો આશરો", "ઉપાસના",
+    "અક્ષરધામનું સર્વોપરીપણું", "અક્ષરબ્રહ્મ", "મોક્ષ-પ્રદાતા", "સ્વામિનારાયણ મહામંત્રનો મહિમા"]],
+  ["ભક્તિ અને સાધના", ["ભગવાનનું ધ્યાન અને ભક્તિ", "ભગવાન અને સંતની આજ્ઞા", "ભગવાન અને સાધુની પ્રસન્નતા માટે", "ધર્મ-નિયમમાં દૃઢતા",
+    "સેવા", "સાધન", "શ્રદ્ધા", "આત્મનિષ્ઠા-બ્રહ્મરૂપ", "સાંખ્યજ્ઞાન", "અંતર્દૃષ્ટિ", "ધ્યેય-સાધુતા-વાસનામાંથી મુક્તિ"]],
+  ["સંત અને સત્સંગ", ["સાધુનો મહિમા", "ભક્તનાં લક્ષણ અને મહિમા", "સંગ", "સત્સંગ", "સત્સંગનો પ્રસાર", "દૃઢ સમાગમ-પ્રીતિ-ભક્તિ-મિત્રતા",
+    "સંબંધનો મહિમા", "પ્રાપ્તિનો મહિમા", "અસાધુ થકી તકેદારી રાખવી", "ભગવાન અને ભક્તનો દ્રોહ", "કથા-વાર્તા", "વચનામૃત",
+    "ગુણાતીતાનંદ સ્વામીની વાતોની વિષેશતા", "ગુણાતીતાનંદ સ્વામીનું પ્રભાવશાળી વ્યક્તિત્વ"]],
+  ["દોષો અને ઉપાય", ["માન", "માયા", "પંચવિષય-વાસના-વ્યસન", "સ્વભાવ-વાસના-દૂરગુણો-પાપ", "અભાવ-અવગુણ અને ગુણગ્રાહક દૃષ્ટિ"]],
+  ["જીવન અને જ્ઞાન", ["જીવનું સ્વરૂપ", "જ્ઞાન-સમજણ-અજ્ઞાન", "સુખ", "દુઃખ", "મોક્ષ", "વ્યવહાર અને પ્રવૃત્તિ", "સમૃદ્ધિ-ધન", "પ્રકીર્ણ"]],
+  ["અન્ય", [SV_OTHER]],
+]
+
 /**
  * Topics tab: themes as a sliding tab bar (idea: transitions.dev "Tabs sliding") over pill groups.
  * Tapping a tab scrolls to its group; scrolling moves the saffron pill. A topic pill opens that topic with all subtopics.
  */
 export function TopicsPage({ data }: { data: Data }) {
-  const placed = new Set(TOPIC_GROUPS.flatMap(([, ts]) => ts))
+  const GROUPS = readBook() === "sv" ? SV_GROUPS : TOPIC_GROUPS
+  const placed = new Set(GROUPS.flatMap(([, ts]) => ts))
   const others = Object.keys(data).filter((t) => !placed.has(t)) // safety net if the data gains a topic
   return (
     <GroupedPage
       heading="બધા વિષયો"
       placeholder="વિષય શોધો… / English"
-      groups={(query) => [...TOPIC_GROUPS, ...(others.length ? [["અન્ય", others] as [string, string[]]] : [])]
+      groups={(query) => [...GROUPS, ...(others.length ? [["અન્ય", others] as [string, string[]]] : [])]
         .map(([name, ts]) => [name, ts.filter((t) => t in data && (!query || matches(t, query)))] as const)}
       tile={(t) => (
         <GlassTile key={t}>
         <a href={linkTo({ t })} className={TILE}>
           <span className="text-sm leading-snug font-medium">{t}</span>
           <span className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-            {data[t].length} પેટા વિષય<br />{total(data[t])} અમૃત બિંદુ
+            {data[t].length} {L().sub}<br />{total(data[t])} {L().unit}
           </span>
         </a>
         </GlassTile>
@@ -64,9 +80,13 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
     const id = requestAnimationFrame(() => document.getElementById(`v${lastVach}`)?.scrollIntoView({ block: "center" }))
     return () => cancelAnimationFrame(id)
   }, [])
+  const sv = readBook() === "sv"
   const find = (query: string) => (n: number) => {
     if (!query) return true
     const [full, short, title] = vachLabel(Math.abs(n))
+    // Swamini Vato: "1/20" or "૧ ૨૦" finds that vat; words search its opening line
+    const pn = sv && asciiDigits(query).match(/^(\d+)\s*[/ ]\s*(\d+)$/)
+    if (pn) return asciiDigits(short) === `${pn[1]}/${pn[2]}`
     // "loya 6" / "લોયા ૬": words match the name or title (English works too); a number must be this one exactly
     const [, words, num] = query.match(/^(.*?)\s*([0-9૦-૯]*)$/)!
     if (num && asciiDigits(short).replace(/\D/g, "") !== asciiDigits(num)) return false
@@ -74,24 +94,24 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
   }
   return (
     <GroupedPage
-      heading="વચનામૃત"
-      placeholder="નંબર કે નામ શોધો… (દા.ત. લોયા ૬)"
+      heading={L().name}
+      placeholder={sv ? "નંબર કે શબ્દ શોધો… (દા.ત. ૧/૨૦)" : "નંબર કે નામ શોધો… (દા.ત. લોયા ૬)"}
       list
       groups={(query) => [
         // your saved ones first (negative = a copy of the row; the book's row keeps the id)
         [SAVED_VACHS, favs.filter((n) => byVach.has(n)).map((n) => -n).filter(find(query))] as const,
-        ...BOOK.map(([name, a, b]) => [name, Array.from({ length: b - a + 1 }, (_, k) => a + k)
+        ...parts().map(([name, a, b]) => [name, Array.from({ length: b - a + 1 }, (_, k) => a + k)
           .filter((n) => titles[n] !== undefined || byVach.has(n)).filter(find(query))] as const),
       ]}
       banner={(name, ns, g) => {
         if (name === SAVED_VACHS)
           return (
             <h2 className="mb-1 flex items-baseline gap-2 text-sm font-semibold">
-              <Heart className="size-3.5 self-center fill-rose-500 text-rose-500" /> સાચવેલાં વચનામૃત
+              <Heart className="size-3.5 self-center fill-rose-500 text-rose-500" /> સાચવેલાં {L().pages}
               <span className="text-xs font-normal text-muted-foreground tabular-nums">{ns.length}</span>
             </h2>
           )
-        const img = g % 2 ? IMAGES.sabha : IMAGES.manuscript
+        const img = g % 2 ? images().sabha : images().manuscript
         const bindus = ns.reduce((sum, n) => sum + vachCount(byVach, n), 0)
         return (
           <div className="relative mb-2 h-28 overflow-hidden rounded-2xl border md:h-36">
@@ -101,7 +121,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
             <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/10" />
             <div className="absolute inset-x-4 bottom-3">
               <h2 className="font-serif text-xl leading-tight font-semibold tracking-tight md:text-2xl">{name}</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{ns.length} વચનામૃત · {bindus} અમૃત બિંદુ</p>
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{sv ? `${ns.length} વાતો` : `${ns.length} વચનામૃત · ${bindus} અમૃત બિંદુ`}</p>
             </div>
           </div>
         )
@@ -118,7 +138,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
               {shortCode(full)}
             </span>
             <span className="block min-w-0 flex-1 truncate text-sm leading-snug">{title}</span>
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{c || "—"}</span>
+            {!sv && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{c || "—"}</span>}
           </>
         )
         const row = "flex min-h-14 items-center border-b border-foreground/[0.06]"
@@ -126,7 +146,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
           <div key={item} id={item > 0 ? `v${n}` : undefined} className={row}>
             <a href={linkTo({ t: vachRoute(n) })}
               className="press flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg px-1 py-2 transition-colors duration-150 hover:bg-saffron-soft">{body}</a>
-            <button onClick={() => toggleFavVach(n)} aria-pressed={fav} aria-label={fav ? "સાચવેલાંમાંથી કાઢો" : "વચનામૃત સાચવો"}
+            <button onClick={() => toggleFavVach(n)} aria-pressed={fav} aria-label={fav ? "સાચવેલાંમાંથી કાઢો" : sv ? "વાત સાચવો" : "વચનામૃત સાચવો"}
               className="press grid size-11 shrink-0 place-items-center rounded-full">
               <Heart className={cn("size-[18px] transition-colors duration-150", fav ? "fill-rose-500 text-rose-500" : "text-muted-foreground/50")} />
             </button>

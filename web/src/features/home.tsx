@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils"
 import { GlassPanelLayer, GlassTile, Glassy } from "@/components/glass"
 import { matches } from "@/lib/translit"
 import { quoteCode } from "@/lib/quoteLinks"
-import { type Item, linkTo, nav, quoteKey, useGlass } from "@/lib/store"
-import { type Data, TOPICS, TODAY, todays, SAVED, VACHS, BOOK, vachRoute, vachNo, vachLabel, shortCode, type ByVach, vachCount, IMAGES } from "@/lib/data"
-import { HeaderButtons } from "@/features/nav"
+import { type Item, linkTo, nav, quoteKey, useGlass, readBook } from "@/lib/store"
+import { type Data, TOPICS, TODAY, todays, SAVED, VACHS, vachRoute, vachNo, vachLabel, shortCode, type ByVach, vachCount, images, imageCredit, parts, L } from "@/lib/data"
+import { HeaderButtons, BookSwitch } from "@/features/nav"
 import { ReminderCard } from "@/features/reminder"
 import { QuoteCard, DrawnCheck, FeedbackSheet } from "@/features/quote-card"
 
@@ -20,6 +20,8 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
   const q = query.trim()
   const topics = Object.keys(data).filter((t) => !q || matches(t, q) || results.some((r) => r.topic === t))
   const todayList = todays(data)
+  const sv = readBook() === "sv"
+  const img = images()
   const [picks] = useState(() => [...Object.keys(data)].sort(() => Math.random() - 0.5).slice(0, 4))
   // six Vachanamruts to try — only ones with a few amrut bindu, so the deck isn't nearly empty
   const [vachPicks] = useState(() => [...byVach.keys()].filter((n) => vachCount(byVach, n) >= 3).sort(() => Math.random() - 0.5).slice(0, 6).sort((a, b) => a - b))
@@ -34,17 +36,24 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-10 md:px-10 md:py-10">
-      {/* banner: the Vachanamrut being spoken — tells a first-time reader what this is */}
-      <header className="relative -mx-4 overflow-hidden rounded-b-3xl md:mx-0 md:rounded-3xl">
-        <img src={IMAGES.sabha.src} alt={IMAGES.sabha.alt} title="© BAPS Swaminarayan Sanstha · CC BY-SA 4.0 · Wikimedia Commons" className="h-64 w-full object-cover object-[65%_35%] md:h-80" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+      {/* banner: the Vachanamrut being spoken / Gunatitanand Swami — tells a first-time reader what this is */}
+      <header className={cn("relative -mx-4 overflow-hidden rounded-b-3xl md:mx-0 md:rounded-3xl", sv && "bg-[linear-gradient(260deg,#3a1d0e_0%,#8a4a1c_45%,#e8a04a_100%)]")}>
+        {sv ? (
+          // Swami's portrait on the right fading into the saffron wash, the title on the left (like the Vachanamrut banner)
+          <img src={img.sabha.src} alt={img.sabha.alt} title={imageCredit()}
+            className="ml-auto h-64 w-auto max-w-[70%] object-cover object-[50%_20%] [mask-image:linear-gradient(to_left,black_45%,transparent_98%)] md:h-80" />
+        ) : (
+          <img src={img.sabha.src} alt={img.sabha.alt} title={imageCredit()} className="h-64 w-full object-cover object-[65%_35%] md:h-80" />
+        )}
+        <div className={cn("absolute inset-0", sv ? "bg-gradient-to-t from-black/45 to-transparent" : "bg-gradient-to-t from-black/80 via-black/25 to-transparent")} />
+        <BookSwitch onImage className="absolute top-[calc(env(safe-area-inset-top,0px)+0.75rem)] left-3 md:hidden" />
         <div className="absolute right-2 top-[calc(env(safe-area-inset-top,0px)+0.5rem)] rounded-full bg-background/60 backdrop-blur-md md:hidden">
           <HeaderButtons themeOnly onImage />
         </div>
-        <div className="absolute inset-x-4 bottom-2 md:inset-x-8 md:bottom-6">
-          <p className="text-xs font-medium text-white/80">જય સ્વામિનારાયણ · {new Date().toLocaleDateString("gu-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-white md:text-5xl">વચનામૃત અમૃત બિંદુ</h1>
-          <p className="mt-1 hidden text-sm text-white/75 tabular-nums md:block">{Object.keys(data).length} વિષય · {unique.length} અમૃત બિંદુ</p>
+        <div className={cn("absolute bottom-2 md:bottom-6", sv ? "right-[38%] left-4 md:left-8" : "inset-x-4 md:inset-x-8")}>
+          <p className="text-xs font-medium text-white/80">{new Date().toLocaleDateString("gu-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <h1 className={cn("mt-1 tracking-tight text-white drop-shadow", sv ? "font-display text-4xl leading-tight md:text-6xl" : "font-serif text-3xl font-semibold md:text-5xl")}>{L().app}</h1>
+          <p className="mt-1 hidden text-sm text-white/75 tabular-nums md:block">{Object.keys(data).length} વિષય · {unique.length} {L().unit}</p>
         </div>
       </header>
 
@@ -52,7 +61,7 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
       <div className="glow-header sticky top-0 z-10 -mx-4 px-4 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-3 md:hidden">
         <div className="relative isolate">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <SearchInput value={query} onChange={setQuery} placeholder="વિષય કે અમૃત બિંદુ શોધો… / English" className="h-11 rounded-xl pl-9" />
+          <SearchInput value={query} onChange={setQuery} placeholder={`વિષય કે ${L().one} શોધો… / English`} className="h-11 rounded-xl pl-9" />
         </div>
       </div>
 
@@ -68,8 +77,8 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
             ) : (
               <QuickLink href={linkTo({ t: TOPICS })} icon={<History className="size-[18px]" />} label="વાંચવાનું શરૂ કરો" sub={`${Object.keys(data).length} વિષય`} />
             )}
-            <QuickLink onClick={random} icon={<Dices className="size-[18px]" />} label="આજે શું વાંચું?" sub="એક અમૃત બિંદુ" />
-            <QuickLink href={linkTo({ t: SAVED })} icon={<Bookmark className="size-[18px]" />} label="સાચવેલાં" sub={`${savedCount} અમૃત બિંદુ`} />
+            <QuickLink onClick={random} icon={<Dices className="size-[18px]" />} label="આજે શું વાંચું?" sub={`એક ${L().one}`} />
+            <QuickLink href={linkTo({ t: SAVED })} icon={<Bookmark className="size-[18px]" />} label="સાચવેલાં" sub={`${savedCount} ${L().unit}`} />
           </div>
         </div>
       )}
@@ -86,7 +95,7 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
                 style={{ animationDelay: `${Math.min(n * 12, 240)}ms` }}
                 className="press enter flex min-h-20 flex-col justify-between gap-2 rounded-2xl border bg-card p-3.5 transition-colors duration-150 hover:border-saffron/40">
                 <span className="text-base leading-snug font-medium">{t}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{data[t].length} પેટા વિષય</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{data[t].length} {L().sub}</span>
               </a>
               </GlassTile>
             ))}
@@ -126,7 +135,7 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
           <GlassTile>
           <a href={linkTo({ t: VACHS })}
             className="press group mt-3 flex items-center justify-center gap-1.5 rounded-2xl border border-dashed py-3.5 text-sm font-medium text-saffron transition-colors duration-150 hover:border-saffron/50">
-            બધાં {BOOK.reduce((n, [, a, b]) => n + b - a + 1, 0)} વચનામૃત જુઓ
+            બધાં {parts().reduce((n, [, a, b]) => n + b - a + 1, 0)} {L().pages} જુઓ
             <ChevronRight className="size-4 transition-transform duration-200 ease-(--ease-out) group-hover:translate-x-0.5" />
           </a>
           </GlassTile>
@@ -138,14 +147,22 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
 
       {!q && (
         <section className="mt-12 overflow-hidden rounded-3xl border bg-card md:grid md:grid-cols-[2fr_3fr]">
-          <img src={IMAGES.mahant.src} alt={IMAGES.mahant.alt} title="© BAPS Swaminarayan Sanstha · CC BY-SA 4.0 · Wikimedia Commons" loading="lazy" className="h-60 w-full object-cover object-[62%_35%] md:h-full" />
+          <img src={img.mahant.src} alt={img.mahant.alt} title={imageCredit()} loading="lazy" className={cn("h-60 w-full object-cover md:h-full", sv ? "object-[50%_15%]" : "object-[62%_35%]")} />
           <div className="card-glow p-5 md:p-8">
-            <p className="text-xs font-medium tracking-wide text-saffron">વચનામૃત વિશે · About</p>
-            <h2 className="mt-2 font-serif text-2xl font-semibold tracking-tight">ભગવાન સ્વામિનારાયણની વાણી</h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              સંવત ૧૮૭૬ થી ૧૮૮૬ (ઈ.સ. ૧૮૧૯–૧૮૨૯) દરમિયાન ગઢડા, સારંગપુર, કારિયાણી, લોયા, પંચાળા, વરતાલ, અમદાવાદ વગેરે સ્થળે
-              ભગવાન સ્વામિનારાયણે આપેલા ૨૭૩ ઉપદેશો એટલે વચનામૃત. અહીં તેમાંથી {unique.length} અમૃત બિંદુ {Object.keys(data).length} વિષયોમાં ગોઠવેલાં છે.
-            </p>
+            <p className="text-xs font-medium tracking-wide text-saffron">{L().name} વિશે · About</p>
+            {sv ? (<>
+              <h2 className="mt-2 font-serif text-2xl font-semibold tracking-tight">અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામીની વાતો</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                ગુણાતીતાનંદ સ્વામીએ સત્સંગીઓને કરેલી વાતોનો સંગ્રહ એટલે સ્વામીની વાતો. અહીં તેનાં {parts().length} પ્રકરણની {unique.length} વાતો {Object.keys(data).length} વિષયોમાં ગોઠવેલી છે.
+                લખાણ: anirdesh.com
+              </p>
+            </>) : (<>
+              <h2 className="mt-2 font-serif text-2xl font-semibold tracking-tight">ભગવાન સ્વામિનારાયણની વાણી</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                સંવત ૧૮૭૬ થી ૧૮૮૬ (ઈ.સ. ૧૮૧૯–૧૮૨૯) દરમિયાન ગઢડા, સારંગપુર, કારિયાણી, લોયા, પંચાળા, વરતાલ, અમદાવાદ વગેરે સ્થળે
+                ભગવાન સ્વામિનારાયણે આપેલા ૨૭૩ ઉપદેશો એટલે વચનામૃત. અહીં તેમાંથી {unique.length} અમૃત બિંદુ {Object.keys(data).length} વિષયોમાં ગોઠવેલાં છે.
+              </p>
+            </>)}
             <a href={linkTo({ t: TOPICS })}
               className="press mt-5 inline-flex items-center gap-1 rounded-full bg-saffron px-4 py-2 text-sm font-medium text-white">
               વાંચવાનું શરૂ કરો <ChevronRight className="size-4" />
@@ -229,7 +246,7 @@ function InstallHint() {
 export function ShareAppButton({ compact }: { compact?: boolean }) {
   const [copied, setCopied] = useState(false)
   const url = `${location.origin}/`
-  const text = "વચનામૃતનાં અમૃત બિંદુ — વિષય પ્રમાણે વાંચો, સાચવો અને મિત્રોને મોકલો 🙏"
+  const text = "વચનામૃત અને સ્વામીની વાતોનાં અમૃત બિંદુ — વિષય પ્રમાણે વાંચો, સાચવો અને મિત્રોને મોકલો 🙏"
   const go = async () => {
     if (navigator.share && matchMedia("(pointer: coarse)").matches) return void navigator.share({ title: "વચનામૃત અમૃત બિંદુ", text, url }).catch(() => {})
     await navigator.clipboard?.writeText(`${text}\n${url}`).catch(() => {})
@@ -293,9 +310,9 @@ function TodayCarousel({ items }: { items: Item[] }) {
             <div key={i} aria-hidden={copy || undefined} className="w-full shrink-0 snap-center px-4 md:w-1/2 md:snap-start md:px-1.5" aria-label={`${k + 1} / ${n}`}>
               <a href={linkTo({ t: TODAY, q: k + 1 })} tabIndex={copy ? -1 : undefined}
                 className="card-glow crystal press group relative block h-full overflow-hidden rounded-3xl border bg-card p-5 pt-[5.5rem] md:p-7 md:pt-28">
-                <img src={IMAGES.manuscript.src} alt="" aria-hidden className="absolute inset-x-0 top-0 h-20 w-full object-cover object-[50%_30%] opacity-90 dark:opacity-50 [mask-image:linear-gradient(to_bottom,black_40%,transparent)] md:h-24" />
+                <img src={images().manuscript.src} alt="" aria-hidden className="absolute inset-x-0 top-0 h-20 w-full object-cover object-[50%_30%] opacity-90 dark:opacity-50 [mask-image:linear-gradient(to_bottom,black_40%,transparent)] md:h-24" />
                 <p className="relative flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <CalendarDays className="size-3.5 text-saffron" /> આજનાં અમૃત બિંદુ · {date}
+                  <CalendarDays className="size-3.5 text-saffron" /> {L().today} · {date}
                   <span className="ml-auto rounded-full bg-saffron-soft px-2 py-0.5 font-medium text-saffron tabular-nums">{k + 1} / {n}</span>
                 </p>
                 <blockquote className="mt-3 line-clamp-5 font-serif text-(length:--qs) leading-[1.9]">
@@ -356,7 +373,7 @@ function SearchResults({ q, results }: { q: string; results: (Item & { where: st
   return (
     <div className="mt-10 max-w-2xl">
       <h3 className="mb-4 text-xs font-medium tracking-wide text-muted-foreground uppercase tabular-nums">
-        “{q}” · {results.length} અમૃત બિંદુ
+        “{q}” · {results.length} {L().unit}
       </h3>
       <div className="space-y-3 md:space-y-4">
         {shown.map((r) => (

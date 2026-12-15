@@ -5,8 +5,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { GlassLens } from "@/components/liquid-glass/glass-lens"
 import { GlassPanelLayer } from "@/components/glass"
-import { setTextSize, linkTo, toggleTheme, useDark, useTextSize, TEXT_SIZES, toggleGlass, useGlass } from "@/lib/store"
-import { HOME, TOPICS, TODAY, SAVED, VACHS, vachNo } from "@/lib/data"
+import { setTextSize, linkTo, toggleTheme, useDark, useTextSize, TEXT_SIZES, toggleGlass, useGlass, useBook, setBook } from "@/lib/store"
+import { HOME, TOPICS, TODAY, SAVED, VACHS, vachNo, L } from "@/lib/data"
 import { ReminderSwitch } from "@/features/reminder"
 
 /** Phone navigation lives at the bottom, in thumb reach. Topics count as "Home" — that's where you pick them. */
@@ -17,7 +17,7 @@ export function TabBar({ current }: { current: string }) {
   const tabs = [
     [HOME, House, "હોમ"],
     [TOPICS, BookOpen, "વિષયો"],
-    [VACHS, ScrollText, "વચનામૃત"],
+    [VACHS, ScrollText, L().tab],
     [SAVED, Bookmark, "સાચવેલાં"],
   ] as const
   const glass = useGlass()
@@ -68,7 +68,7 @@ export function TabBar({ current }: { current: string }) {
 export function SideRail({ current, onOpen, onSearch }: { current: string; onOpen: () => void; onSearch: () => void }) {
   const on = (t: string) => (t === VACHS ? current === VACHS || !!vachNo(current) : current === t)
   const item = "press grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-150 short:size-10"
-  const places = [[HOME, House, "હોમ"], [VACHS, ScrollText, "વચનામૃત"], [TODAY, CalendarDays, "આજનાં અમૃત બિંદુ"], [SAVED, Bookmark, "સાચવેલાં"]] as const
+  const places = [[HOME, House, "હોમ"], [VACHS, ScrollText, L().tab], [TODAY, CalendarDays, L().today], [SAVED, Bookmark, "સાચવેલાં"]] as const
   return (
     <nav className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-3 short:gap-0.5 short:py-1.5" aria-label="મેનુ · Menu">
       <button onClick={onOpen} className={cn(item, "text-muted-foreground hover:text-foreground")} aria-label="મેનુ ખોલો · Expand sidebar" data-tip="મેનુ ખોલો">
@@ -175,3 +175,24 @@ function GlassSwitch() {
 }
 
 // ── Pickers: combobox on desktop, bottom sheet on phones ─────────────────────
+
+/**
+ * The one book switch (Home banner on phones, top of the sidebar on computers): the whole app follows it.
+ * Switching opens that book's Home.
+ */
+export function BookSwitch({ onImage, className }: { onImage?: boolean; className?: string }) {
+  const book = useBook()
+  return (
+    <div role="radiogroup" aria-label="ગ્રંથ · Book"
+      className={cn("flex rounded-full p-0.5 text-sm", onImage ? "bg-black/45 text-white/85 backdrop-blur-md" : "bg-muted text-muted-foreground", className)}>
+      {([["vach", "વચનામૃત"], ["sv", "સ્વામીની વાતો"]] as const).map(([b, label]) => (
+        <button key={b} role="radio" aria-checked={book === b}
+          onClick={() => { if (book !== b) { history.replaceState(null, "", "#"); setBook(b) } }}
+          className={cn("press flex-1 rounded-full px-3 py-1.5 whitespace-nowrap transition-colors duration-150",
+            book === b ? "bg-saffron font-medium text-white" : onImage ? "hover:text-white" : "hover:text-foreground")}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}

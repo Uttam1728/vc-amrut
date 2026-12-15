@@ -22,6 +22,10 @@ CREATE TABLE IF NOT EXISTS push_subs (
   created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
   last_sent   TEXT,                          -- last day a reminder went out (India date)
   fails       INTEGER NOT NULL DEFAULT 0,    -- failed sends in a row; removed after a few
-  ip_hash     TEXT                           -- salted hash only (for rate limiting), never the raw IP
+  ip_hash     TEXT,                          -- salted hash only (for rate limiting), never the raw IP
+  vach        INTEGER NOT NULL DEFAULT 1,    -- wants the 9:00 Vachanamrut reminder
+  sv          INTEGER NOT NULL DEFAULT 0,    -- wants the 9:05 Swamini Vato reminder
+  last_sent_sv TEXT                          -- last day the Swamini Vato reminder went out
 );
+-- A database made before the Swamini Vato reminder: run migrate-sv-reminder.sql once instead (adds the last three columns).
 CREATE INDEX IF NOT EXISTS push_subs_ip_time ON push_subs (ip_hash, created_at);

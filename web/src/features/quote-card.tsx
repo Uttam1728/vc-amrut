@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 import { NoGlass } from "@/components/glass"
 import { quoteCard, quoteCards } from "@/lib/shareCard"
 import { type Item, createList, deleteList, inList, linkTo, isSaved, quoteKey, shareTargets, shareNote, toggleInList, toggleSaved, useLists, useSaved } from "@/lib/store"
-import { FAV, vachRoute, vachName, titles, vachUrl } from "@/lib/data"
+import { FAV, vachRoute, refName, titles, vachUrl, isSV } from "@/lib/data"
 
 /** Which Vachanamrut a quote is from — shown on top of every card; tap to read it in full. */
 export function VachRef({ item, sub }: { item: Item; sub?: string }) {
@@ -20,7 +20,7 @@ export function VachRef({ item, sub }: { item: Item; sub?: string }) {
       {/* opens every amrut bindu from this Vachanamrut */}
       <a href={linkTo({ t: vachRoute(item.quote.vachno) })}
         className="press text-sm leading-snug font-semibold tracking-tight text-saffron">
-        વચનામૃત {vachName(item.quote.vach)}
+        {refName(item.quote)}
         {titles[item.quote.vachno] && <span className="font-normal text-muted-foreground"> · {titles[item.quote.vachno]}</span>}
       </a>
       {sub && <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{sub}</p>}
@@ -93,14 +93,15 @@ export function QuoteActions({ item, url }: { item: Item; url: string }) {
       <ShareMenu item={item} url={url} onReport={() => setReport(true)} />
       <FeedbackSheet open={report} onOpenChange={setReport} item={item} />
       <span className="flex-1" />
-      <Badge
+      {/* a Swamini Vato card already holds the whole vat */}
+      {!isSV(item.quote.vachno) && <Badge
         variant="outline"
         render={<a href={vachUrl(item.quote.vachno)} target="_blank" rel="noreferrer" />}
         className="press h-7 gap-1 px-2.5 font-normal text-muted-foreground hover:text-foreground"
       >
         પૂરું વાંચો
         <ArrowUpRight className="size-3 opacity-60" />
-      </Badge>
+      </Badge>}
     </div>
     </NoGlass>
   )
@@ -142,13 +143,15 @@ function ShareMenu({ item, url, onReport }: { item: Item; url: string; onReport:
     return () => clearTimeout(t)
   }, [done])
 
+  const sv = isSV(item.quote.vachno)
   const opts = (type: "image/jpeg" | "image/png" = "image/jpeg") => ({
-    text: item.quote.text, reference: `વચનામૃત ${vachName(item.quote.vach)}`, title: titles[item.quote.vachno],
-    topic: `${item.topic} › ${item.sub}`, app: "વચનામૃત અમૃત બિંદુ", site: location.host, type,
+    text: item.quote.text, reference: refName(item.quote), title: titles[item.quote.vachno],
+    topic: `${item.topic} › ${item.sub}`, app: sv ? "સ્વામીની વાતો" : "વચનામૃત અમૃત બિંદુ", site: location.host, type,
+    book: sv ? "સ્વામીની વાતો" : "વચનામૃત", portrait: sv ? "/img/gunatitanand.jpg" : "/img/maharaj.jpg",
   })
   const card = (type?: "image/jpeg" | "image/png") => quoteCard(opts(type))
   const cards = () => quoteCards(opts()) // very long quotes come back as 2–4 parts
-  const name = `vachanamrut-${item.quote.vachno}`
+  const name = sv ? `swamini-vato-${item.quote.vachno}` : `vachanamrut-${item.quote.vachno}`
   // Draw the picture as soon as the menu opens: Safari only allows the share sheet right after a tap,
   // so it must be ready by the time WhatsApp/Telegram/X is tapped.
   const ready = useRef<Promise<Blob[]> | null>(null)
@@ -176,7 +179,7 @@ function ShareMenu({ item, url, onReport }: { item: Item; url: string; onReport:
     if (canShareFiles) {
       // Phones: picture + note go through the share sheet (apps can't be opened with a picture directly).
       // Some apps (WhatsApp on iPhone) drop the text when a picture is attached — keep it on the clipboard too.
-      const note = `${shareNote(item.topic)} ${url}`
+      const note = `${shareNote(item.topic, sv)} ${url}`
       navigator.clipboard?.writeText(note).catch(() => {})
       const all = await (ready.current ??= cards())
       const files = all.map((b, k) => new File([b], all.length > 1 ? `${name}-${k + 1}.jpg` : `${name}.jpg`, { type: "image/jpeg" }))

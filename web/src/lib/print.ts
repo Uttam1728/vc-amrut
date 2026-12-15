@@ -1,5 +1,11 @@
 // "PDF" = a clean print layout + the browser's own Save-as-PDF. Browsers shape Gujarati perfectly when
 // printing, which JS PDF libraries don't — and it works on phones (iOS: Share → Save to Files; Android: Save as PDF).
+import { readBook } from "@/lib/store"
+
+const bookName = () => (readBook() === "sv" ? "સ્વામીની વાતો" : "વચનામૃત")
+const appName = () => (readBook() === "sv" ? "સ્વામીની વાતો" : "વચનામૃત અમૃત બિંદુ")
+const unit = () => (readBook() === "sv" ? "વાતો" : "અમૃત બિંદુ")
+
 export type PrintQuote = { reference: string; title?: string; where?: string; text: string }
 export type PrintSection = { name?: string; quotes: PrintQuote[] }
 
@@ -12,10 +18,10 @@ export function printPdf({ title, subtitle, sections, site }: { title: string; s
   root.id = "print-root"
   root.innerHTML = `
     <header>
-      <p class="pr-app">વચનામૃત અમૃત બિંદુ</p>
+      <p class="pr-app">${appName()}</p>
       <h1>${esc(title)}</h1>
       ${subtitle ? `<p class="pr-sub">${esc(subtitle)}</p>` : ""}
-      <p class="pr-meta">${count} અમૃત બિંદુ · ${date} · ${esc(site)}</p>
+      <p class="pr-meta">${count} ${unit()} · ${date} · ${esc(site)}</p>
     </header>
     ${sections.map((s) => `
       <section>
@@ -31,7 +37,7 @@ export function printPdf({ title, subtitle, sections, site }: { title: string; s
   document.getElementById("print-root")?.remove() // left over if a phone never reported the last print closing
   document.body.append(root)
   const prevTitle = document.title
-  document.title = `${title}${subtitle ? ` – ${subtitle}` : ""} · વચનામૃત` // becomes the PDF's file name
+  document.title = `${title}${subtitle ? ` – ${subtitle}` : ""} · ${bookName()}` // becomes the PDF's file name
   // Resolves when the print/PDF window closes, so the button can show "ready".
   return new Promise<void>((resolve) => {
     const done = () => (root.remove(), (document.title = prevTitle), removeEventListener("afterprint", done), resolve())
@@ -93,11 +99,11 @@ export async function pdfFile({ title, subtitle, sections, site }: { title: stri
   await newPage()
   const count = sections.reduce((n, s) => n + s.quotes.length, 0)
   const date = new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long", year: "numeric" })
-  y += 26; text("વચનામૃત અમૃત બિંદુ", `600 26px ${SANS}`, SAFFRON)
+  y += 26; text(appName(), `600 26px ${SANS}`, SAFFRON)
   ctx.font = `600 46px ${SERIF}`
   for (const l of wrapLines(ctx, title, PW - 2 * M)) { y += 64; text(l, `600 46px ${SERIF}`, INK) }
   if (subtitle) { y += 44; text(subtitle, `500 30px ${SERIF}`, INK) }
-  y += 40; text(`${count} અમૃત બિંદુ · ${date} · ${site}`, `400 22px ${SANS}`, SOFT)
+  y += 40; text(`${count} ${unit()} · ${date} · ${site}`, `400 22px ${SANS}`, SOFT)
   y += 26; ctx.fillStyle = RULE; ctx.fillRect(M, y, PW - 2 * M, 4); y += 30
 
   for (const s of sections) {
@@ -121,7 +127,7 @@ export async function pdfFile({ title, subtitle, sections, site }: { title: stri
     }
   }
   await finish()
-  const name = `${title}${subtitle ? ` – ${subtitle}` : ""} · વચનામૃત.pdf`.replace(/[\\/:*?"<>|]/g, "-")
+  const name = `${title}${subtitle ? ` – ${subtitle}` : ""} · ${bookName()}.pdf`.replace(/[\\/:*?"<>|]/g, "-")
   return new File([buildPdf(pages)], name, { type: "application/pdf" })
 }
 

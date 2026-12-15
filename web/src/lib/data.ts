@@ -1,7 +1,17 @@
 import { useSyncExternalStore } from "react"
-import { type Item, type Quote, quoteKey } from "@/lib/store"
+import { type Item, type Quote, quoteKey, readBook } from "@/lib/store"
+import { type Vat, SV_BASE, SV_OTHER, guDigits, vatoData } from "@/lib/vato"
 import { canonicalQuotes, todaysPicks } from "@/lib/today"
-import { PLACES } from "@/lib/vach"
+import { PLACES, vachName } from "@/lib/vach"
+
+// ── The book being read (Vachanamrut or Swamini Vato). App remounts on a switch, so reading it while rendering is enough. ──
+export const isSV = (vachno: number) => vachno > SV_BASE
+const VACH_WORDS = { prev: "પાછલું અમૃત બિંદુ", next: "આગલું અમૃત બિંદુ", list: "બધાં અમૃત બિંદુઓની યાદી", one: "અમૃત બિંદુ", unit: "અમૃત બિંદુ", today: "આજનાં અમૃત બિંદુ", name: "વચનામૃત", app: "વચનામૃત અમૃત બિંદુ", en: "Vachanamrut", tab: "વચનામૃત", pages: "વચનામૃત", sub: "પેટા વિષય" }
+const SV_WORDS = { prev: "પાછલી વાત", next: "આગલી વાત", list: "બધી વાતોની યાદી", one: "વાત", unit: "વાતો", today: "આજની વાતો", name: "સ્વામીની વાતો", app: "સ્વામીની વાતો", en: "Swamini Vato", tab: "પ્રકરણ", pages: "વાતો", sub: "પ્રકરણ" }
+/** Words that change with the book: one quote / a count of them ("અમૃત બિંદુ" / "વાત", "વાતો"), Today, its name, the app's name, the third tab, what its pages and subtopics are called. */
+export const L = () => (readBook() === "sv" ? SV_WORDS : VACH_WORDS)
+/** "વચનામૃત ગઢડા પ્રથમ ૧" / "સ્વામીની વાતો ૧/૭": a quote's full reference, by the book it comes from (Saved mixes both). */
+export const refName = (q: Quote) => (isSV(q.vachno) ? `સ્વામીની વાતો ${q.vach}` : `વચનામૃત ${vachName(q.vach)}`)
 
 type Subtopic = { name: string; count: number | null; quotes?: Quote[] }
 export type Data = Record<string, Subtopic[]>
@@ -27,12 +37,23 @@ export const BOOK: [string, number, number][] = [
   ["ગઢડા પ્રથમ", 1, 78], ["સારંગપુર", 79, 96], ["કારિયાણી", 97, 108], ["લોયા", 109, 126], ["પંચાળા", 127, 133],
   ["ગઢડા મધ્ય", 134, 200], ["વરતાલ", 201, 220], ["અમદાવાદ", 221, 223], ["ગઢડા અંત્ય", 224, 262], [EXTRA, 264, 274],
 ]
+/** Swamini Vato's prakarans, filled in when its data loads: ["પ્રકરણ ૧", 11001, 11342], … */
+export const SV_PARTS: [string, number, number][] = []
+/** The book's sections for the third tab: Vachanamrut places, or Swamini Vato prakarans. */
+export const parts = () => (readBook() === "sv" ? SV_PARTS : BOOK)
 export const asciiDigits = (s: string) => s.replace(/[૦-૯]/g, (d) => String("૦૧૨૩૪૫૬૭૮૯".indexOf(d)))
-const guDigits = (n: number | string) => String(n).replace(/[0-9]/g, (d) => "૦૧૨૩૪૫૬૭૮૯"[+d]) // toLocaleString("gu-IN") isn't reliable everywhere
+export { guDigits, SV_OTHER }
 export const vachRoute = (n: number) => `v${n}`
 export const vachNo = (t?: string) => (t && /^v\d+$/.test(t) ? Number(t.slice(1)) : 0)
-/** 250 → ["ગઢડા અંત્ય ૨૭", "૨૭", title]; the extra ones carry their name in the title ("જેતલપુર ૧: …"). */
+/** Swamini Vato vat's opening words, shown as its "title" in the prakaran list (kept apart from `titles`: cards already show the text). */
+export const snippets: Record<number, string> = {}
+/** 250 → ["ગઢડા અંત્ય ૨૭", "૨૭", title]; the extra ones carry their name in the title ("જેતલપુર ૧: …").
+ *  Swamini Vato: 11007 → ["પ્રકરણ ૧ · વાત ૭", "૧/૭", opening words]. */
 export function vachLabel(n: number): [string, string, string] {
+  if (isSV(n)) {
+    const p = guDigits(Math.floor((n - SV_BASE) / 1000)), no = guDigits(n % 1000)
+    return [`પ્રકરણ ${p} · વાત ${no}`, `${p}/${no}`, snippets[n] ?? ""]
+  }
   const sec = BOOK.find(([, a, b]) => n >= a && n <= b)
   const title = titles[n] ?? ""
   if (!sec) return [String(n), String(n), title]
@@ -46,6 +67,8 @@ export function vachLabel(n: number): [string, string, string] {
 /** "ગઢડા પ્રથમ ૧" → "ગ. પ્ર. ૧" (the source's codes); the extra ones get the same style. */
 const CODES = (): Record<string, string> => ({ ...Object.fromEntries(Object.entries(PLACES).map(([k, v]) => [v, k])), જેતલપુર: "જે.", અશ્લાલી: "અશ્લાલી" })
 export const shortCode = (full: string) => {
+  const sv = full.match(/^પ્રકરણ (\S+) · વાત (\S+)$/)
+  if (sv) return `${sv[1]}/${sv[2]}`
   const m = full.match(/^(.*?)\s*([૦-૯]*)$/)!
   const code = CODES()[m[1]] // a function: PLACES is declared further down
   return code ? `${code} ${m[2]}`.trim() : full
@@ -57,7 +80,7 @@ export type ByVach = Map<number, Map<string, Item[]>>
 export const vachItems = (ts: Map<string, Item[]>) => [...new Map([...ts.values()].flat().map((i) => [quoteKey(i.quote), i])).values()]
 export const vachCount = (byVach: ByVach, n: number) => (byVach.has(n) ? vachItems(byVach.get(n)!).length : 0)
 
-export { vachName } from "@/lib/vach" // shared with the reminder sender
+export { vachName } // shared with the reminder sender
 
 /** Vachanamrut titles by number, e.g. 114 → "સંગશુદ્ધિનું" (from anirdesh.com's index). */
 // kept on globalThis so a dev hot-reload of this file doesn't blank them while the loaded data stays on screen
@@ -82,4 +105,25 @@ export const IMAGES = {
   sabha: { src: "/img/sabha.jpg", alt: "ગઢડામાં લીમડા નીચે ભગવાન સ્વામિનારાયણ પરમહંસોને વચનામૃત કહે છે", credit: "https://commons.wikimedia.org/wiki/File:Vachanamrut_Cover_Image.jpg" },
   manuscript: { src: "/img/manuscript.jpg", alt: "વચનામૃતની મૂળ હસ્તપ્રત", credit: "https://commons.wikimedia.org/wiki/File:Manuscript.jpg" },
   mahant: { src: "/img/mahant-swami.jpg", alt: "મહંત સ્વામી મહારાજ વચનામૃતનું નિરૂપણ કરે છે", credit: "https://commons.wikimedia.org/wiki/File:Mahant_Swami_Maharaj_discoursing_on_the_Vachanamrut.jpg" },
+}
+// Swamini Vato: two crops of one painting — Wikimedia Commons, Sadhu Amrutvijaydas, CC BY-SA 3.0.
+const SV_CREDIT = "https://commons.wikimedia.org/wiki/File:Gunatitanad_Swami.jpg"
+const SV_IMAGES: typeof IMAGES = {
+  sabha: { src: "/img/gunatitanand.jpg", alt: "અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામી", credit: SV_CREDIT },
+  manuscript: IMAGES.manuscript, // the same manuscript as the Vachanamrut
+  mahant: { src: "/img/gunatitanand-full.jpg", alt: "અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામી વાતો કરે છે", credit: SV_CREDIT },
+}
+/** This book's pictures: the Home banner (sabha), the strip on Today's card (manuscript), the About card (mahant). */
+export const images = () => (readBook() === "sv" ? SV_IMAGES : IMAGES)
+export const imageCredit = () => (readBook() === "sv" ? "Sadhu Amrutvijaydas · CC BY-SA 3.0 · Wikimedia Commons" : "© BAPS Swaminarayan Sanstha · CC BY-SA 4.0 · Wikimedia Commons")
+
+/**
+ * Swamini Vato in the app's shape (see lib/vato.ts), plus what only the app needs: each vat's opening words
+ * for the prakaran list, and the prakarans for the third tab. The audio link stays in the data file for later.
+ */
+export function vatoToData({ vato }: { vato: Vat[] }): Data {
+  const { data, size } = vatoData(vato)
+  for (const v of vato) snippets[SV_BASE + v.p * 1000 + v.no] = v.text.split(" ").slice(0, 8).join(" ") + "…"
+  SV_PARTS.splice(0, SV_PARTS.length, ...[...size].sort(([a], [b]) => a - b).map(([p, n]) => [`પ્રકરણ ${guDigits(p)}`, SV_BASE + p * 1000 + 1, SV_BASE + p * 1000 + n] as [string, number, number]))
+  return data
 }

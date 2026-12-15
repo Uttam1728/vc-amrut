@@ -1,9 +1,11 @@
-// vachanamrut-push — sends the daily reminder at 9:00 AM India time (cron in wrangler.toml).
-// Today's first amrut bindu, picked by the app's own code (web/src/lib/today.ts), so it always matches Today.
+// vachanamrut-push — sends the daily reminders (crons in wrangler.toml): 9:00 AM India time the Vachanamrut,
+// 9:05 AM Swamini Vato, each to the browsers that turned that book's reminder on.
+// Today's first quote, picked by the app's own code (web/src/lib/today.ts, lib/vato.ts), so it always matches Today.
 // Subscriptions come from the app via web/functions/api/push.ts, in the shared D1 database.
 import { buildPushHTTPRequest } from "@pushforge/builder"
 import { canonicalQuotes, cleanText, indiaDay, todaysPicks } from "../../web/src/lib/today"
 import { vachName } from "../../web/src/lib/vach"
+import { type Vat, vatoData } from "../../web/src/lib/vato"
 
 type D1 = {
   prepare(sql: string): { bind(...v: unknown[]): { run(): Promise<unknown>; all<T>(): Promise<{ results: T[] }> } }
@@ -13,29 +15,39 @@ type Sub = { endpoint: string; p256dh: string; auth: string }
 type Quote = { vachno: number; vach: string; text: string }
 
 const SITE = "https://vachanamrut-amrutbindu.pages.dev"
-const TITLE = "આજનું અમૃત બિંદુ 🌅"
+type Book = "vach" | "sv"
+// Per book: the cron that sends it, the notification title, and the D1 columns (fixed names, never from a request).
+const BOOKS = {
+  vach: { cron: "30 3 * * *", title: "આજનું અમૃત બિંદુ 🌅", on: "vach", last: "last_sent", tag: "today" },
+  sv: { cron: "35 3 * * *", title: "સ્વામીની વાતો · આજની વાત 🌅", on: "sv", last: "last_sent_sv", tag: "today-sv" },
+} as const
 const indiaDate = (day: number) => new Date(day * 864e5).toISOString().slice(0, 10)
 
 /** Today's message: the first of today's 5, cut to fit a notification. */
-async function todaysMessage(day: number) {
-  const data = (await (await fetch(`${SITE}/subtopics.json`, { cf: { cacheTtl: 300 } } as RequestInit)).json()) as Record<string, { name: string; quotes?: Quote[] }[]>
+async function todaysMessage(day: number, book: Book) {
+  const get = (file: string) => fetch(`${SITE}/${file}`, { cf: { cacheTtl: 300 } } as RequestInit).then((r) => r.json())
+  const data = book === "sv"
+    ? vatoData(((await get("vato.json")) as { vato: Vat[] }).vato).data
+    : ((await get("subtopics.json")) as Record<string, { name: string; quotes?: Quote[] }[]>)
   const first = todaysPicks(canonicalQuotes(data), day)[0]
-  // Line 1: which Vachanamrut and the topic ("વચનામૃત ગઢડા અંત્ય ૨૭ · ભગવાનનો નિશ્ચય"); then the quote itself.
-  const where = `વચનામૃત ${vachName(first.quote.vach)} · ${first.topic}`
+  // Line 1: where it's from and the topic ("વચનામૃત ગઢડા અંત્ય ૨૭ · ભગવાનનો નિશ્ચય" / "સ્વામીની વાતો ૧/૭ · સાધુનો મહિમા"); then the text.
+  const where = `${book === "sv" ? `સ્વામીની વાતો ${first.quote.vach}` : `વચનામૃત ${vachName(first.quote.vach)}`} · ${first.topic}`
   const text = cleanText(first.quote.text).trim()
   const room = 200 - where.length // phones show about 4–5 lines; the full quote is one tap away
   const body = `${where}\n${text.length > room ? `${text.slice(0, room - 1).trimEnd()}…` : text}`
   // Declarative Web Push: newer iPhones show this on their own; others hand it to the app's sw.js "push" handler.
-  return { web_push: 8030, notification: { title: TITLE, body, navigate: `${SITE}/#a=today`, lang: "gu", tag: "today" } }
+  const b = BOOKS[book] // separate tags, so the 9:05 one doesn't replace the 9:00 one
+  return { web_push: 8030, notification: { title: b.title, body, navigate: `${SITE}/#a=today${book === "sv" ? "&b=sv" : ""}`, lang: "gu", tag: b.tag } }
 }
 
 /** Send to everyone not yet sent today. `force` (a test): send again even if already sent today. */
-async function sendAll(env: Env, force = false) {
+async function sendAll(env: Env, book: Book, force = false) {
   const day = indiaDay()
   const today = indiaDate(day)
-  const payload = await todaysMessage(day)
+  const { on, last } = BOOKS[book]
+  const payload = await todaysMessage(day, book)
   const { results: subs } = await env.DB.prepare(
-    "SELECT endpoint, p256dh, auth FROM push_subs WHERE ? OR last_sent IS NULL OR last_sent <> ?",
+    `SELECT endpoint, p256dh, auth FROM push_subs WHERE ${on} = 1 AND (? OR ${last} IS NULL OR ${last} <> ?)`,
   ).bind(force ? 1 : 0, today).all<Sub>()
 
   const count = { sent: 0, removed: 0, failed: 0 }
@@ -53,7 +65,7 @@ async function sendAll(env: Env, force = false) {
         const r = await fetch(req.endpoint, { method: "POST", headers: req.headers, body: req.body })
         if (r.ok) {
           count.sent++
-          await env.DB.prepare("UPDATE push_subs SET last_sent = ?, fails = 0 WHERE endpoint = ?").bind(today, s.endpoint).run()
+          await env.DB.prepare(`UPDATE push_subs SET ${last} = ?, fails = 0 WHERE endpoint = ?`).bind(today, s.endpoint).run()
         } else if (r.status === 404 || r.status === 410) { // turned off or app removed: forget it
           count.removed++
           await env.DB.prepare("DELETE FROM push_subs WHERE endpoint = ?").bind(s.endpoint).run()
@@ -65,17 +77,18 @@ async function sendAll(env: Env, force = false) {
         await env.DB.prepare("DELETE FROM push_subs WHERE endpoint = ? AND fails >= 5").bind(s.endpoint).run()
       }
     }))
-  return { day: today, message: payload.notification.body, ...count, of: subs.length, errors: [...errors] }
+  return { book, day: today, message: payload.notification.body, ...count, of: subs.length, errors: [...errors] }
 }
 
 export default {
-  async scheduled(_: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
-    ctx.waitUntil(sendAll(env).then((r) => console.log("daily reminder", JSON.stringify(r))))
+  async scheduled(event: { cron: string }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+    const book: Book = event.cron === BOOKS.sv.cron ? "sv" : "vach"
+    ctx.waitUntil(sendAll(env, book).then((r) => console.log("daily reminder", JSON.stringify(r))))
   },
-  // For the owner only: /send?key=… sends now (a test, ignores "already sent today"). Without the key: nothing.
+  // For the owner only: /send?key=…[&book=sv] sends now (a test, ignores "already sent today"). Without the key: nothing.
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url)
     if (url.pathname !== "/send" || !env.SEND_KEY || url.searchParams.get("key") !== env.SEND_KEY) return new Response("Not found", { status: 404 })
-    return Response.json(await sendAll(env, true))
+    return Response.json(await sendAll(env, url.searchParams.get("book") === "sv" ? "sv" : "vach", true))
   },
 }
