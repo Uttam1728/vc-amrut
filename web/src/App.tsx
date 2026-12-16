@@ -52,6 +52,14 @@ export default function App() {
       const links = createQuoteLinks(sorted, { home: HOME, topics: TOPICS, today: TODAY, saved: SAVED, vachanamrut: VACHS })
       setRouteEncoder(links.shorten)
       setShortRoutes(links.routes)
+      // A Swamini Vato link that lost its "b=sv" (shared from Saved's "બધાં" before Dec 2026): not a Vachanamrut code, so try that book.
+      const p = new URLSearchParams(location.hash.slice(1))
+      const a = p.get("a")
+      if (book === "vach" && a && !links.routes.has(a)) {
+        p.set("b", "sv")
+        history.replaceState(null, "", "#" + p.toString())
+        dispatchEvent(new HashChangeEvent("hashchange"))
+      }
       setData(sorted)
     })
   }, [book])

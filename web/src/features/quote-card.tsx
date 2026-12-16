@@ -134,7 +134,7 @@ const canShareFiles = (() => {
  * Phones: the share sheet with the picture attached (WhatsApp/Telegram/X links can't carry images).
  * Desktop: picture copied to the clipboard, and the app opens with the note filled in — paste with ⌘V / Ctrl+V.
  */
-function ShareMenu({ item, url, onReport }: { item: Item; url: string; onReport: () => void }) {
+function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; onReport: () => void }) {
   const [open, setOpen] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   useEffect(() => {
@@ -144,6 +144,14 @@ function ShareMenu({ item, url, onReport }: { item: Item; url: string; onReport:
   }, [done])
 
   const sv = isSV(item.quote.vachno)
+  // The link opens the quote's own book, not the one on screen: Saved's "બધાં" and lists mix both books.
+  const url = (() => {
+    const u = new URL(viewUrl), p = new URLSearchParams(u.hash.slice(1))
+    if (sv) p.set("b", "sv")
+    else p.delete("b")
+    u.hash = p.toString()
+    return u.href
+  })()
   const opts = (type: "image/jpeg" | "image/png" = "image/jpeg") => ({
     text: item.quote.text, reference: refName(item.quote), title: titles[item.quote.vachno],
     topic: `${item.topic} › ${item.sub}`, app: sv ? "સ્વામીની વાતો" : "વચનામૃત અમૃત બિંદુ", site: location.host, type,
@@ -200,7 +208,7 @@ function ShareMenu({ item, url, onReport }: { item: Item; url: string; onReport:
       </PopoverTrigger>
       <PopoverContent align="start" side="top" initialFocus={false} className="w-60 gap-0 p-1.5">
         <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">ચિત્ર સાથે મોકલો · Share as picture</p>
-        {Object.entries(shareTargets(item.topic, url)).map(([app, href]) => {
+        {Object.entries(shareTargets(item.topic, url, sv)).map(([app, href]) => {
           const [bg, icon] = brand[app as keyof typeof brand]
           return (
             <button key={app} className={menuRow} onClick={() => sendTo(href)}>

@@ -161,10 +161,10 @@ export const shareNote = (topic: string, sv = readBook() === "sv") =>
   sv ? `"${topic}" વિષય પર સ્વામીની વાતોની આ વાત મને ગમી. તમે પણ અહીં વાંચી શકો 👉`
     : `"${topic}" વિષય પર વચનામૃતનું આ અમૃત બિંદુ મને ગમ્યું. તમે પણ અહીં વાંચી શકો 👉`
 const enc = encodeURIComponent
-export const shareTargets = (topic: string, url: string) => ({
-  WhatsApp: `https://wa.me/?text=${enc(`${shareNote(topic)} ${url}`)}`,
-  Telegram: `https://t.me/share/url?url=${enc(url)}&text=${enc(shareNote(topic))}`,
-  X: `https://x.com/intent/post?text=${enc(shareNote(topic))}&url=${enc(url)}`,
+export const shareTargets = (topic: string, url: string, sv?: boolean) => ({
+  WhatsApp: `https://wa.me/?text=${enc(`${shareNote(topic, sv)} ${url}`)}`,
+  Telegram: `https://t.me/share/url?url=${enc(url)}&text=${enc(shareNote(topic, sv))}`,
+  X: `https://x.com/intent/post?text=${enc(shareNote(topic, sv))}&url=${enc(url)}`,
 })
 
 /** Clipboard API only exists on https; plain-http (e.g. testing over Wi-Fi) falls back to the old copy command. */
