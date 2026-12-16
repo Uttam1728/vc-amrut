@@ -148,6 +148,9 @@ function ShareMenu({ item, url, onReport }: { item: Item; url: string; onReport:
     text: item.quote.text, reference: refName(item.quote), title: titles[item.quote.vachno],
     topic: `${item.topic} › ${item.sub}`, app: sv ? "સ્વામીની વાતો" : "વચનામૃત અમૃત બિંદુ", site: location.host, type,
     book: sv ? "સ્વામીની વાતો" : "વચનામૃત", portrait: sv ? "/img/gunatitanand.jpg" : "/img/maharaj.jpg",
+    // ponytail: Vachanamrut has no cut-out yet (the Maharaj one is from a BAPS painting, needs permission), so its short quotes use the small portrait
+    figure: sv ? "/img/gunatitanand-cut.webp" : undefined,
+    theme: document.documentElement.classList.contains("dark") ? ("dark" as const) : ("light" as const),
   })
   const card = (type?: "image/jpeg" | "image/png") => quoteCard(opts(type))
   const cards = () => quoteCards(opts()) // very long quotes come back as 2–4 parts
