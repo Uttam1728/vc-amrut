@@ -88,7 +88,7 @@ export const titles: Record<string, string> = ((globalThis as { vachTitles?: Rec
 
 export const vachUrl = (n: number) => `https://www.anirdesh.com/vachanamrut/index.php?format=gu&vachno=${n}`
 export const total = (subs: Subtopic[]) => subs.reduce((n, s) => n + (s.count ?? 0), 0)
-const az = (a: string, b: string) => a.localeCompare(b, "gu")
+const az = (a: string, b: string) => a.localeCompare(b, "gu", { numeric: true }) // "પ્રકરણ ૨" before "પ્રકરણ ૧૦"
 export const sortAZ = (d: Data): Data =>
   Object.fromEntries(Object.keys(d).sort(az).map((t) => [t, [...d[t]].sort((x, y) => az(x.name, y.name))]))
 export const sectionCount = (secs: Section[]) => secs.reduce((n, s) => n + (s.items?.length ?? 0), 0)

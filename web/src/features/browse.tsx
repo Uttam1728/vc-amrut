@@ -48,12 +48,13 @@ const SV_GROUPS: [string, string[]][] = [
 export function TopicsPage({ data }: { data: Data }) {
   const GROUPS = readBook() === "sv" ? SV_GROUPS : TOPIC_GROUPS
   const placed = new Set(GROUPS.flatMap(([, ts]) => ts))
-  const others = Object.keys(data).filter((t) => !placed.has(t)) // safety net if the data gains a topic
+  // Swamini Vato: part 2's kalash (except the three named exactly like a part-1 topic) gather here; Vachanamrut: a safety net
+  const others = Object.keys(data).filter((t) => !placed.has(t))
   return (
     <GroupedPage
       heading="બધા વિષયો"
       placeholder="વિષય શોધો… / English"
-      groups={(query) => [...GROUPS, ...(others.length ? [["અન્ય", others] as [string, string[]]] : [])]
+      groups={(query) => [...GROUPS, ...(others.length ? [[readBook() === "sv" ? "અક્ષરામૃતમ્ · પ્રકરણ ૮–૧૫" : "અન્ય", others] as [string, string[]]] : [])]
         .map(([name, ts]) => [name, ts.filter((t) => t in data && (!query || matches(t, query)))] as const)}
       tile={(t) => (
         <GlassTile key={t}>
