@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowUpRight, Copy, Heart, ImageIcon, MessageSquareWarning, ListChecks, ListPlus, MessageCircle, Plus, Send, Share2, Trash2 } from "lucide-react"
+import { BookOpen, Check, ArrowUpRight, Copy, Heart, ImageIcon, MessageSquareWarning, ListChecks, ListPlus, MessageCircle, Plus, Send, Share2, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 import { NoGlass } from "@/components/glass"
 import { quoteCard, quoteCards } from "@/lib/shareCard"
 import { type Item, createList, deleteList, inList, linkTo, isSaved, quoteKey, shareTargets, shareNote, toggleInList, toggleSaved, useLists, useSaved } from "@/lib/store"
-import { FAV, vachRoute, refName, titles, vachUrl, isSV } from "@/lib/data"
+import { guDigits, FAV, vachRoute, refName, titles, vachUrl, isSV } from "@/lib/data"
 
 /** Which Vachanamrut a quote is from — shown on top of every card; tap to read it in full. */
 export function VachRef({ item, sub }: { item: Item; sub?: string }) {
@@ -69,7 +69,50 @@ export function QuoteCard({ id, item, url, flash, where, q }: { id?: string; ite
   )
 }
 
-export function QuoteActions({ item, url }: { item: Item; url: string }) {
+function ReadButton({item, advance}: {item: Item; advance?: () => void}) {
+  const key = "read:"+quoteKey(item.quote)
+  const [count,setCount] = useState(()=>Number(localStorage.getItem(key) || 0))
+  const [confirmed,setConfirmed] = useState(false)
+  const cancel = useRef<() => void>(()=>{})
+  useEffect(()=>()=>cancel.current(),[])
+  const save = (n:number)=>{
+    if(n) localStorage.setItem(key,String(n))
+    else localStorage.removeItem(key)
+    setCount(n)
+  }
+  function mark(){
+    if(confirmed) return
+    save(count+1)
+    setConfirmed(true)
+    const events = new AbortController()
+    const timer = window.setTimeout(()=>{
+      cancel.current()
+      if(!document.hidden) advance?.()
+    },1500)
+    cancel.current=()=>{
+      clearTimeout(timer)
+      events.abort()
+      setConfirmed(false)
+    }
+    for(const type of ["pointerdown","keydown","visibilitychange","hashchange","pagehide"])
+      window.addEventListener(type,e=>{
+        if(e.target instanceof Element && e.target.closest('[data-read-control]')) return
+        cancel.current()
+      },{capture:true,signal:events.signal})
+  }
+  const label = count ? guDigits(count)+" વાર વાંચ્યું · ફરી વાંચ્યું" : "મેં વાંચ્યું"
+  return <button data-read-control="" type="button" className="relative grid size-10 shrink-0 place-items-center" aria-label={label} title={label}
+    disabled={confirmed} onClick={mark} onContextMenu={e=>{
+      e.preventDefault()
+      if(count && confirm("છેલ્લી નોંધ રદ કરવી છે?")) save(count-1)
+    }}>
+    {confirmed ? <Check className="size-8 rounded-full bg-green-700 p-1.5 text-white"/> :
+      <BookOpen className={cn("size-[18px] text-muted-foreground",count>0 && "fill-green-600 text-green-600 dark:fill-green-400 dark:text-green-400")}/>}
+    {count>0 && <span aria-live="polite" className="absolute top-0 right-0 min-w-4 rounded-full bg-green-800 px-0.5 text-[11px] leading-4 text-white">{guDigits(count)}</span>}
+  </button>
+}
+
+export function QuoteActions({ item, url, advance }: { item: Item; url: string; advance?: () => void }) {
   const [report, setReport] = useState(false)
   const saved = useSaved()
   const on = saved.some((s) => quoteKey(s.quote) === quoteKey(item.quote))
@@ -91,6 +134,7 @@ export function QuoteActions({ item, url }: { item: Item; url: string }) {
       </Button>
       <ListMenu item={item} />
       <ShareMenu item={item} url={url} onReport={() => setReport(true)} />
+      <ReadButton key={quoteKey(item.quote)} item={item} advance={advance} />
       <FeedbackSheet open={report} onOpenChange={setReport} item={item} />
       <span className="flex-1" />
       {/* a Swamini Vato card already holds the whole vat */}

@@ -44,7 +44,9 @@ export const parts = () => (readBook() === "sv" ? SV_PARTS : BOOK)
 export const asciiDigits = (s: string) => s.replace(/[૦-૯]/g, (d) => String("૦૧૨૩૪૫૬૭૮૯".indexOf(d)))
 export { guDigits, SV_OTHER }
 export const vachRoute = (n: number) => `v${n}`
-export const vachNo = (t?: string) => (t && /^v\d+$/.test(t) ? Number(t.slice(1)) : 0)
+export const prakaranRoute = (n: number) => `p${n}`
+export const isPrakaran = (t: string) => /^p\d+$/.test(t) || isSV(vachNo(t))
+export const vachNo = (t?: string) => (t && /^[vp]\d+$/.test(t) ? Number(t.slice(1)) : 0)
 /** Swamini Vato vat's opening words, shown as its "title" in the prakaran list (kept apart from `titles`: cards already show the text). */
 export const snippets: Record<number, string> = {}
 /** 250 → ["ગઢડા અંત્ય ૨૭", "૨૭", title]; the extra ones carry their name in the title ("જેતલપુર ૧: …").

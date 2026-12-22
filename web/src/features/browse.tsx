@@ -6,7 +6,7 @@ import { GlassLens } from "@/components/liquid-glass/glass-lens"
 import { GlassTile } from "@/components/glass"
 import { matches } from "@/lib/translit"
 import { toggleFavVach, useFavVachs, linkTo, useGlass, readBook } from "@/lib/store"
-import { type Data, SAVED_VACHS, parts, asciiDigits, vachRoute, vachLabel, shortCode, lastVach, type ByVach, vachCount, titles, total, images, L, SV_OTHER } from "@/lib/data"
+import { type Data, SAVED_VACHS, parts, asciiDigits, prakaranRoute, vachLabel, shortCode, lastVach, type ByVach, vachCount, titles, total, images, L, SV_OTHER } from "@/lib/data"
 import { HeaderButtons } from "@/features/nav"
 import { SearchInput } from "@/features/home"
 
@@ -145,7 +145,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
         const row = "flex min-h-14 items-center border-b border-foreground/[0.06]"
         return c ? (
           <div key={item} id={item > 0 ? `v${n}` : undefined} className={row}>
-            <a href={linkTo({ t: vachRoute(n) })}
+            <a href={linkTo({ t: prakaranRoute(n) })}
               className="press flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg px-1 py-2 transition-colors duration-150 hover:bg-saffron-soft">{body}</a>
             <button onClick={() => toggleFavVach(n)} aria-pressed={fav} aria-label={fav ? "સાચવેલાંમાંથી કાઢો" : sv ? "વાત સાચવો" : "વચનામૃત સાચવો"}
               className="press grid size-11 shrink-0 place-items-center rounded-full">

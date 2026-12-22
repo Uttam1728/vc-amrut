@@ -1,3 +1,4 @@
+import { Niyam } from "./niyam"
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Share, CalendarDays, ChevronLeft, ChevronRight, Dices, History, MessageSquareWarning, Search, Share2, Bookmark, X } from "lucide-react"
@@ -69,6 +70,7 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
         <div className="enter">
           <InstallHint />
           <ReminderCard />
+          {!sv && <Niyam byVach={byVach} />}
           {todayList.length > 0 && <TodayCarousel items={todayList} />}
 
           <div className="mt-3 grid grid-cols-3 gap-2 md:mt-4 md:gap-3">

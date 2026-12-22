@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMonthlyReadings } from "./features/niyam"
+import { useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { CalendarDays, Heart, House, ListChecks, Search, Bookmark, ScrollText, PanelLeftClose, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -8,7 +9,7 @@ import { Glassy } from "@/components/glass"
 import { matches } from "@/lib/translit"
 import { createQuoteLinks } from "@/lib/quoteLinks"
 import { type Item, type Route, type BookId, useFavVachs, linkTo, formatRoute, setRouteEncoder, nav, quoteKey, useLists, useRoute, useSaved, readBook, setBook } from "@/lib/store"
-import { type Data, type Section, HOME, TOPICS, TODAY, TODAY_COUNT, todays, FAV, SAVED, VACHS, vachNo, vachLabel, shortCode, type ByVach, vachItems, titles, total, sortAZ, images, L, isSV, vatoToData } from "@/lib/data"
+import { type Data, type Section, HOME, TOPICS, TODAY, TODAY_COUNT, todays, FAV, SAVED, VACHS, parts, isPrakaran, vachNo, vachLabel, shortCode, type ByVach, vachItems, titles, total, sortAZ, images, L, isSV, vatoToData } from "@/lib/data"
 import { useUpdateReady } from "@/lib/updateReady"
 import { TabBar, SideRail, SideLink, HeaderButtons, BookSwitch } from "@/features/nav"
 import { TopicView } from "@/features/topic-view"
@@ -17,6 +18,7 @@ import { Home, SearchInput, ShareAppButton } from "@/features/home"
 import { TopicsPage, VachPage } from "@/features/browse"
 
 export default function App() {
+  useMonthlyReadings()
   const [data, setData] = useState<Data | null>(null)
   const [query, setQuery] = useState("")
   const urlRoute = useRoute()
@@ -90,7 +92,7 @@ export default function App() {
 
   const topics = data ? Object.keys(data) : []
   const current = route.t && (route.t === TODAY || route.t === SAVED || route.t === TOPICS || route.t === VACHS || byVach.has(vachNo(route.t)) || (data && route.t in data)) ? route.t : HOME
-  useEffect(() => void document.querySelector("main")?.scrollTo(0, 0), [current])
+  useLayoutEffect(() => void document.querySelector("main")?.scrollTo(0, 0), [current])
   // "#random" (the app-icon shortcut) opens one random amrut bindu
   useEffect(() => {
     if (!data || !unique.length || location.hash !== "#random") return
@@ -122,6 +124,16 @@ export default function App() {
       ].filter((s) => s.items.length)
     }
     if (current === HOME || current === TOPICS || current === VACHS) return []
+    if (isPrakaran(current)) {
+      const n = vachNo(current)
+      const [name, first, last] = parts().find(([, a, b]) => a <= n && n <= b)!
+      const items: Item[] = []
+      for (let id = first; id <= last; id++) {
+        const topics = byVach.get(id)
+        if (topics) items.push(...vachItems(topics).sort((a, b) => a.quote.no - b.quote.no))
+      }
+      return [{ name, items }]
+    }
     // one Vachanamrut: its amrut bindu grouped by topic, the topic with the most first
     if (vachNo(current)) return [...byVach.get(vachNo(current))!].sort((a, b) => b[1].length - a[1].length).map(([name, items]) => ({ name, items }))
     return data[current].map((s) => ({ name: s.name, items: s.quotes?.map((quote) => ({ topic: current, sub: s.name, quote })) }))

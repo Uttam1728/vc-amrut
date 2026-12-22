@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 import { pdfFile, printPdf, sharePdf, wantsPdfFile } from "@/lib/print"
 import { quoteCode } from "@/lib/quoteLinks"
 import { type Item, type Route, type BookId, reorderList, reorderSaved, linkTo, nav, quoteKey } from "@/lib/store"
-import { type Section, TODAY, FAV, SAVED, ALL, VACHS, vachNo, vachLabel, setLastVach, refName, titles, vachUrl, sectionCount, useDesktop, isSV, L } from "@/lib/data"
+import { type Section, TODAY, FAV, SAVED, ALL, VACHS, isPrakaran, vachNo, vachLabel, setLastVach, refName, titles, vachUrl, sectionCount, useDesktop, L } from "@/lib/data"
 import { HeaderButtons } from "@/features/nav"
 import { Picker, SheetPicker } from "@/features/pickers"
 import { QuoteCard } from "@/features/quote-card"
@@ -21,7 +21,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
   const shown = sub ? sections.filter((s) => s.name === sub) : inAll
   const ready = sections.every((s) => s.items)
   const vno = vachNo(title) // one Vachanamrut: the second picker filters by topic
-  if (vno) setLastVach(vno)
+  const chapter = isPrakaran(title)
   const back = vno > 0 && (
     <a href={linkTo({ t: VACHS })} aria-label={`પાછા · બધાં ${L().pages}`} data-tip={`બધાં ${L().pages}`}
       className="press -ml-2.5 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground md:hidden">
@@ -31,19 +31,24 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
   const dedupe = (its: Item[]) => [...new Map(its.map((i) => [quoteKey(i.quote), i])).values()] // a quote can sit under two topics
   const items = vno && !sub ? dedupe(shown.flatMap((s) => s.items ?? [])) : shown.flatMap((s) => s.items ?? [])
   const allCount = vno ? dedupe(sections.flatMap((s) => s.items ?? [])).length : sectionCount(inAll)
+  const target = chapter ? route.q ?? (items.findIndex(it => it.quote.vachno === vno) + 1) : route.q
+  const initialVach = items[(target ?? 1) - 1]?.quote.vachno ?? vno
+  useEffect(() => {
+    if (vno) setLastVach(initialVach)
+  }, [vno, initialVach])
   const link = (n: number) => linkTo({ a: quoteCode(items[n].quote) })
   const [vachFull, , vachTitle] = vno ? vachLabel(vno) : ["", "", ""]
-  const heading = title === TODAY ? L().today : title === SAVED ? "સાચવેલાં" : vno ? `${L().name} ${vachFull}` : title
+  const heading = chapter ? sections[0].name : title === TODAY ? L().today : title === SAVED ? "સાચવેલાં" : vno ? `${L().name} ${vachFull}` : title
   const meta =
     title === TODAY ? new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long", year: "numeric" })
-    : vno ? (isSV(vno) ? `${sections.length} વિષય` : `${vachTitle} · ${sections.length} વિષય · ${allCount} ${L().unit}`)
+    : vno ? (chapter ? `${allCount} ${L().unit}` : `${vachTitle} · ${sections.length} વિષય · ${allCount} ${L().unit}`)
     : `${sections.length} ${L().sub} · ${sectionCount(sections)} ${L().unit}`
   const subLabel = title === SAVED ? "યાદી" : vno ? "વિષય" : L().sub
   // the line under the reference on each card, same on phone and desktop: what the picker doesn't already say
   const cardLabel = (it: Item) =>
     vno ? (sub ? it.sub : `${it.topic} › ${it.sub}`) : title === SAVED || (title === TODAY && !sub) ? `${it.topic} › ${it.sub}` : sub ? undefined : it.sub
   // Swamini Vato cards already hold the whole vat, so there's no "read in full" link
-  const fullText = vno > 0 && !isSV(vno) && (
+  const fullText = vno > 0 && !chapter && (
     <a href={vachUrl(vno)} target="_blank" rel="noreferrer" aria-label="પૂરું વચનામૃત વાંચો" data-tip="પૂરું વચનામૃત વાંચો"
       className="press inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full px-2.5 text-sm text-muted-foreground hover:text-foreground md:h-8 md:border md:px-3">
       <BookOpen className="size-4" /><span className="hidden md:inline">પૂરું વચનામૃત</span><ArrowUpRight className="hidden size-3.5 opacity-60 md:inline" />
@@ -92,7 +97,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
           </p>
         ) : vno ? (
           <div className="flex min-w-0 items-center">{back}<p className="min-w-0 truncate text-base font-semibold tracking-tight">
-            {isSV(vno) ? `${L().name} ${vachFull}` : vachFull} {!isSV(vno) && <span className="font-normal text-muted-foreground">· {vachTitle}</span>}
+            {chapter ? heading : vachFull} {!chapter && <span className="font-normal text-muted-foreground">· {vachTitle}</span>}
           </p></div>
         ) : (
           <SheetPicker asTitle label="વિષય" items={pickerItems} value={title} onChange={(t) => nav({ t })} count={pickerCount} />
@@ -122,8 +127,11 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
           <Deck
             key={`${sub}|${items.length}`} // reset when the deck changes size (e.g. un-saving in Saved)
             items={items}
-            start={(route.q ?? 1) - 1}
-            onIndex={(n) => nav({ t: route.t, s: sub ?? undefined, q: n + 1 }, true)}
+            start={(target ?? 1) - 1}
+            onIndex={(n) => {
+              if (chapter) setLastVach(items[n].quote.vachno)
+              nav({ t: route.t, s: sub ?? undefined, q: n + 1 }, true)
+            }}
             link={link}
             // Saved's second picker chooses a list, not a subtopic, so there the card always says where the quote is from.
             onReorder={title === SAVED && sub && !shown[0]?.vach ? (next) => (sub === FAV ? reorderSaved(next) : reorderList(sub, next)) : undefined}
@@ -171,7 +179,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
             </div>
           )}
         </header>
-        {empty ?? <DesktopList sections={sections} shown={shown} target={route.q}
+        {empty ?? <DesktopList sections={sections} shown={shown} target={target}
           label={cardLabel}
           single={!!sub || sections.length === 1} />}
         {sub && (

@@ -1,3 +1,4 @@
+import { onRequestGet } from './functions/api/niyam.ts'
 import { createHash } from 'crypto'
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs'
 import path from 'path'
@@ -35,6 +36,15 @@ function precacheList(): Plugin {
 // `npm run dev:https` serves over https with a self-signed certificate, so phones on the same Wi-Fi get a
 // secure address — browsers only allow copying pictures and sharing files on https (or localhost).
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), precacheList(), ...(mode === 'https' ? [basicSsl()] : [])],
+  plugins: [{
+    name: 'niyam-preview',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/api/niyam', async (req, res) => {
+        const result = await onRequestGet({request:new Request('http://localhost'+req.url)})
+        res.writeHead(result.status, { 'Content-Type': 'application/json' }).end(await result.text())
+      })
+    },
+  }, react(), tailwindcss(), precacheList(), ...(mode === 'https' ? [basicSsl()] : [])],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
 }))

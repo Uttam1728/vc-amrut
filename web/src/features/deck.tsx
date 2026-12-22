@@ -231,14 +231,14 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
                   <blockquote
                     ref={top ? topQuote : undefined}
                     className={cn(
-                      "min-h-0 flex-1 touch-none overflow-hidden font-serif text-(length:--qs) leading-[1.9] text-card-foreground",
+                      "min-h-0 flex-1 touch-none overflow-y-auto overscroll-contain [scrollbar-width:none] font-serif text-(length:--qs) leading-[1.9] text-card-foreground",
                       top && topLong && "[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] pb-6",
                     )}
                   >
                     {it.quote.text}
                   </blockquote>
                   <figcaption className="mt-3">
-                    <QuoteActions item={it} url={link(k)} />
+                    <QuoteActions item={it} url={link(k)} advance={top && n > 1 ? () => toss(-1) : undefined} />
                   </figcaption>
                 </motion.div>
               </motion.figure>
