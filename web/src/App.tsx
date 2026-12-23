@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { search } from "@/lib/search"
-import { matches } from "@/lib/translit"
+import { isLatin, matches } from "@/lib/translit"
 import { createQuoteLinks } from "@/lib/quoteLinks"
 import { type Item, type Route, type BookId, useFavVachs, linkTo, formatRoute, setRouteEncoder, nav, quoteKey, useLists, useRoute, useSaved, readBook, setBook } from "@/lib/store"
 import { type Data, type Section, HOME, TOPICS, TODAY, TODAY_COUNT, todays, FAV, SAVED, VACHS, parts, isPrakaran, vachNo, vachLabel, shortCode, type ByVach, vachItems, titles, total, sortAZ, images, L, isSV, vatoToData } from "@/lib/data"
@@ -144,7 +144,7 @@ export default function App() {
   }, [data, current, unique, saved, lists, byVach, favVachs, savedBook])
 
   const q = query.trim()
-  const searching = q.length >= 2 && !/[a-z]/i.test(q) // English input filters topic names only
+  const searching = q.length >= (isLatin(q) ? 3 : 2) // shorter English only filters topic names
 
   const found = useMemo(() => (data && searching ? search(data, q, quoteKey) : null), [data, q, searching])
   // by name only: a topic isn't a match because one of its quotes has the word (the quote itself is in the results)

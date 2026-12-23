@@ -28,4 +28,6 @@ assert.deepEqual(ranked.results.map((x) => x.quote.text), ["બે જગ્ય�
 assert.deepEqual(splitAt("સમાન માનને માન", "માન"), ["સમાન ", "માન", "ને ", "માન", ""])
 assert.deepEqual(splitAt("સમાન", "માન"), ["સ", "માન", ""])
 for (const t of ["સમાન માન", "માન", "કંઈ નહીં"]) assert.equal(splitAt(t, "માન").join(""), t) // no text lost
+assert.deepEqual(go("maan").results.map((x) => x.quote.text), go("માન").results.map((x) => x.quote.text)) // English = Gujarati
+assert.deepEqual(splitAt("સમાન માનને મૂકે", "man"), ["સમાન ", "માનને", " મૂકે"])
 console.log("search ok")
