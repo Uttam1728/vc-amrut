@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { NoGlass } from "@/components/glass"
+import { splitAt } from "@/lib/search"
 import { quoteCard, quoteCards } from "@/lib/shareCard"
 import { type Item, createList, deleteList, inList, linkTo, isSaved, quoteKey, shareTargets, shareNote, toggleInList, toggleSaved, useLists, useSaved } from "@/lib/store"
 import { guDigits, FAV, vachRoute, refName, titles, vachUrl, isSV } from "@/lib/data"
@@ -421,13 +422,7 @@ function ListMenu({ item }: { item: Item }) {
 }
 
 function Highlight({ text, q }: { text: string; q: string }) {
-  const parts = text.split(q)
-  return parts.map((p, i) => (
-    <span key={i}>
-      {p}
-      {i < parts.length - 1 && <mark className="rounded-sm bg-saffron-soft px-0.5 text-inherit">{q}</mark>}
-    </span>
-  ))
+  return splitAt(text, q).map((p, i) => (i % 2 ? <mark key={i} className="rounded-sm bg-saffron-soft px-0.5 text-inherit">{p}</mark> : <span key={i}>{p}</span>))
 }
 
 // ── Home ─────────────────────────────────────────────────────────────────────

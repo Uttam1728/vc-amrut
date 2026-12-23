@@ -6,20 +6,19 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { GlassPanelLayer, GlassTile, Glassy } from "@/components/glass"
-import { matches } from "@/lib/translit"
+import type { Found } from "@/lib/search"
 import { quoteCode } from "@/lib/quoteLinks"
-import { type Item, linkTo, nav, quoteKey, useGlass, readBook } from "@/lib/store"
+import { type Item, type Quote, linkTo, nav, quoteKey, useGlass, readBook } from "@/lib/store"
 import { type Data, TOPICS, TODAY, todays, SAVED, VACHS, vachRoute, vachNo, vachLabel, shortCode, type ByVach, vachCount, images, imageCredit, parts, L } from "@/lib/data"
 import { HeaderButtons, BookSwitch } from "@/features/nav"
 import { ReminderCard } from "@/features/reminder"
 import { QuoteCard, DrawnCheck, FeedbackSheet } from "@/features/quote-card"
 
-export function Home({ data, byVach, unique, query, setQuery, searching, results, savedCount }: {
-  data: Data; byVach: ByVach; unique: Item[]; query: string; setQuery: (q: string) => void; searching: boolean
-  results: (Item & { where: string[] })[]; savedCount: number
+export function Home({ data, byVach, unique, query, setQuery, topics, found, savedCount }: {
+  data: Data; byVach: ByVach; unique: Item[]; query: string; setQuery: (q: string) => void
+  topics: string[]; found: Found<Quote> | null; savedCount: number
 }) {
   const q = query.trim()
-  const topics = Object.keys(data).filter((t) => !q || matches(t, q) || results.some((r) => r.topic === t))
   const todayList = todays(data)
   const sv = readBook() === "sv"
   const img = images()
@@ -88,7 +87,7 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
       {topics.length > 0 && (
         <>
           <h3 className="mt-10 mb-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {q ? "વિષયો" : "આજે વાંચવા જેવા વિષયો"}
+            {q ? `વિષયો · ${topics.length}` : "આજે વાંચવા જેવા વિષયો"}
           </h3>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
             {(q ? topics : picks).map((t, n) => (
@@ -144,8 +143,9 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
         </>
       )}
 
-      {searching && <SearchResults q={q} results={results} />}
-      {q && !searching && !topics.length && <p className="py-16 text-center text-sm text-muted-foreground">કંઈ મળ્યું નહીં</p>}
+      {found && found.subs.length > 0 && <SubResults key={q} subs={found.subs} onOpen={() => setQuery("")} />}
+      {found && found.results.length > 0 && <SearchResults q={q} results={found.results} />}
+      {q && !topics.length && !found?.subs.length && !found?.results.length && <p className="py-16 text-center text-sm text-muted-foreground">કંઈ મળ્યું નહીં</p>}
 
       {!q && (
         <section className="mt-12 overflow-hidden rounded-3xl border bg-card md:grid md:grid-cols-[2fr_3fr]">
@@ -370,6 +370,31 @@ function QuickLink({ href, onClick, icon, label, sub }: { href?: string; onClick
     </>
   )
   return <GlassTile>{href ? <a href={href} className={cls}>{body}</a> : <button onClick={onClick} className={cls}>{body}</button>}</GlassTile>
+}
+
+/** Subtopics whose name matches: a few, then all on tap, so the quotes below stay near. */
+function SubResults({ subs, onOpen }: { subs: Found<Quote>["subs"]; onOpen: () => void }) {
+  const [all, setAll] = useState(false)
+  return (
+    <div className="mt-10 max-w-2xl">
+      <h3 className="mb-3 text-xs font-medium tracking-wide text-muted-foreground uppercase tabular-nums">{L().sub} · {subs.length}</h3>
+      <div className="overflow-hidden rounded-2xl border bg-card">
+        {(all ? subs : subs.slice(0, 5)).map(({ topic, sub }) => (
+          <a key={`${topic}|${sub}`} href={linkTo({ t: topic, s: sub })} onClick={onOpen}
+            className="press flex min-h-11 items-center gap-2 border-t px-3.5 py-2.5 first:border-t-0">
+            <span className="min-w-0 flex-1">
+              <span className="block text-base leading-snug font-medium">{sub}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{topic}</span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </a>
+        ))}
+      </div>
+      {!all && subs.length > 5 && (
+        <Button variant="outline" className="press mt-3 w-full" onClick={() => setAll(true)}>બધા {subs.length} {L().sub} જુઓ</Button>
+      )}
+    </div>
+  )
 }
 
 function SearchResults({ q, results }: { q: string; results: (Item & { where: string[] })[] }) {

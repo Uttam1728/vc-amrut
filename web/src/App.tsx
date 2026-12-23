@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { Glassy } from "@/components/glass"
+import { search } from "@/lib/search"
 import { matches } from "@/lib/translit"
 import { createQuoteLinks } from "@/lib/quoteLinks"
 import { type Item, type Route, type BookId, useFavVachs, linkTo, formatRoute, setRouteEncoder, nav, quoteKey, useLists, useRoute, useSaved, readBook, setBook } from "@/lib/store"
@@ -35,7 +36,7 @@ export default function App() {
   useEffect(() => void (document.title = book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : "વચનામૃત અમૃત બિંદુ · Vachanamrut Amrut Bindu"), [book])
   // Saved shows the book you're in; "બધાં" shows both (saved quotes keep their full text, so the other book needn't load)
   const [savedBook, setSavedBook] = useState<BookId | "all">(book)
-  const updateReady = useUpdateReady()
+  const [updateState, update] = useUpdateReady()
   // Sidebar can fold to an icon rail. First visit: folded on short screens (a phone turned sideways), open otherwise; then your choice is kept.
   const [folded, setFolded] = useState(() => { const v = localStorage.getItem("sideFolded"); return v ? v === "1" : innerHeight < 560 })
   const toggleSide = () => setFolded((f) => (localStorage.setItem("sideFolded", f ? "0" : "1"), !f))
@@ -142,23 +143,9 @@ export default function App() {
   const q = query.trim()
   const searching = q.length >= 2 && !/[a-z]/i.test(q) // English input filters topic names only
 
-  const results = useMemo(() => {
-    if (!data || !searching) return []
-    const hits = new Map<string, Item & { where: string[] }>()
-    for (const [topic, subs] of Object.entries(data))
-      for (const s of subs)
-        for (const quote of s.quotes ?? [])
-          if (quote.text.includes(q)) {
-            const k = quoteKey(quote)
-            const where = `${topic} › ${s.name}`
-            const hit = hits.get(k)
-            if (hit) hit.where.push(where)
-            else hits.set(k, { topic, sub: s.name, quote, where: [where] })
-          }
-    return [...hits.values()]
-  }, [data, q, searching])
-
-  const visibleTopics = q ? topics.filter((t) => matches(t, q) || results.some((r) => r.topic === t)) : topics
+  const found = useMemo(() => (data && searching ? search(data, q, quoteKey) : null), [data, q, searching])
+  // by name only: a topic isn't a match because one of its quotes has the word (the quote itself is in the results)
+  const visibleTopics = found ? found.topics : q ? topics.filter((t) => matches(t, q)) : topics
   const pickerItems = [TODAY, SAVED, ...topics]
   const savedCount = saved.length + lists.reduce((n, l) => n + l.items.length, 0)
   const pickerCount = (t: string) => (t === TODAY ? TODAY_COUNT : t === SAVED ? savedCount : data ? total(data[t]) : 0)
@@ -219,7 +206,7 @@ export default function App() {
             {visibleTopics.map((t) => (
               <SideLink key={t} t={t} current={searching ? "" : current} label={t} count={data ? total(data[t]) : 0} onClick={() => setQuery("")} />
             ))}
-            {q && visibleTopics.length === 0 && <p className="px-2.5 py-6 text-sm text-muted-foreground">કંઈ મળ્યું નહીં</p>}
+            {q && !visibleTopics.length && !found?.subs.length && !found?.results.length && <p className="px-2.5 py-6 text-sm text-muted-foreground">કંઈ મળ્યું નહીં</p>}
           </nav>
         </ScrollArea>
         <div className="border-t px-5 py-3 text-xs text-muted-foreground">
@@ -241,7 +228,7 @@ export default function App() {
         ) : current === VACHS && !searching ? (
           <VachPage byVach={byVach} />
         ) : searching || current === HOME ? (
-          <Home data={data} byVach={byVach} unique={unique} query={query} setQuery={setQuery} searching={searching} results={results} savedCount={savedCount} />
+          <Home data={data} byVach={byVach} unique={unique} query={query} setQuery={setQuery} topics={visibleTopics} found={found} savedCount={savedCount} />
         ) : (
           <TopicView
             key={current}
@@ -256,17 +243,16 @@ export default function App() {
       </main>
       <TabBar current={current} />
       <AnimatePresence>
-        {updateReady && (
+        {updateState && (
           <Glassy pull={false}>
           <motion.button
-            onClick={() => location.reload()}
+            onClick={update} disabled={updateState === "updating"} aria-live="polite"
             initial={{ opacity: 0, y: -12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
             className="glass press fixed top-[calc(env(safe-area-inset-top,0px)+0.6rem)] left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-foreground/10 px-4 py-2.5 text-sm font-medium shadow-lg"
-            aria-label="નવું અપડેટ · Update the app"
           >
-            <RefreshCw className="size-4 text-saffron" />
-            <span className="whitespace-nowrap">નવું અપડેટ આવ્યું · <span className="text-saffron">ટૅપ કરો</span></span>
+            <RefreshCw className={cn("size-4 text-saffron", updateState === "updating" && "animate-spin")} />
+            <span className="whitespace-nowrap">{updateState === "updating" ? "અપડેટ થાય છે…" : <>{updateState === "failed" ? "અપડેટ ન થયું" : "નવું અપડેટ આવ્યું"} · <span className="text-saffron">ટૅપ કરો</span></>}</span>
           </motion.button>
           </Glassy>
         )}
