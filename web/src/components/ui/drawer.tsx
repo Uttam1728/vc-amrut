@@ -1,3 +1,4 @@
+import {X} from "lucide-react"
 import * as React from "react"
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
 import { cn } from "@/lib/utils"
@@ -164,16 +165,16 @@ function DrawerContent({
   )
 }
 
-function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
+function DrawerHeader({ className, children, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="drawer-header"
       className={cn(
-        "flex shrink-0 flex-col gap-0.5 p-4 pb-0 group-data-[swipe-axis=y]/drawer-popup:text-center md:gap-0.5 md:text-left",
+        "relative flex shrink-0 flex-col gap-0.5 p-4 pr-14 pb-0 group-data-[swipe-axis=y]/drawer-popup:text-center md:gap-0.5 md:text-left",
         className
       )}
       {...props}
-    />
+    >{children}<DrawerClose aria-label="બંધ કરો" className="absolute right-1 top-1 grid size-11 place-items-center rounded-full"><X className="size-5"/></DrawerClose></div>
   )
 }
 

@@ -1,8 +1,10 @@
-// Daily reminder: turn it on/off in this browser, one per book — 9:00 Vachanamrut, 9:05 Swamini Vato (the book you're in). The server side is functions/api/push.ts (stores the
+// Daily reminder: turn it on/off in this browser, one per book — 9:00 Vachanamrut, 9:05 Swamini Vato and Yogi Gita (the book you're in). The server side is functions/api/push.ts (stores the
 // subscription) and push-worker/ (sends today's first amrut bindu every morning). Works on Android, computers,
 // and iPhone only from the Home Screen app (Apple's rule) — in a Safari tab we show "add to Home Screen" instead.
 import { useSyncExternalStore } from "react"
-import { type BookId, readBook } from "@/lib/store"
+import { readBook } from "@/lib/store"
+import type { Book as BookId } from "../library"
+const activeBook = (): BookId => location.pathname === "/yogi-gita" ? "yg" : readBook()
 
 /** Public half of the signing key (the private half is a secret of push-worker/, never in the repo). */
 const VAPID_PUBLIC = "BKS2zT4VZRVDQPRzgsp7Lx_GtuYFuXs8cz4sI7K8z7WpuZwO84DcgUm8NB9njul9i9zSPCnzHhPOz7gfo0D4vJ0"
@@ -23,10 +25,9 @@ const subscribe = (cb: () => void) => (addEventListener("pushchange", cb), () =>
 /** Which books' reminders this browser has on (the server keeps the same per subscription). */
 const books = (): BookId[] => JSON.parse(localStorage.getItem("reminderBooks") ?? "[]")
 const setBooks = (b: BookId[]) => localStorage.setItem("reminderBooks", JSON.stringify(b))
-/** "on" only when that book's reminder is on; the browser's one subscription serves both books. */
-export const usePush = (book: BookId = readBook()): PushState => {
-  const s = useSyncExternalStore(subscribe, () => state)
-  return s === "on" && !books().includes(book) ? "off" : s
+/** "on" only when that book's reminder is on; the browser's one subscription serves all books. */
+export const usePush = (book: BookId = activeBook()): PushState => {
+  return useSyncExternalStore(subscribe, () => state === "on" && !books().includes(book) ? "off" : state)
 }
 
 async function check() {
@@ -43,7 +44,7 @@ const send = (method: "POST" | "DELETE", body: unknown) =>
   fetch("/api/push", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
 
 /** Must run inside a tap (iPhone asks for permission only then). Resolves to a message to show, or null when on. */
-export async function turnOn(book: BookId = readBook()): Promise<string | null> {
+export async function turnOn(book: BookId = activeBook()): Promise<string | null> {
   if (!navigator.onLine) return "ઇન્ટરનેટ ચાલુ કરીને ફરી પ્રયાસ કરો"
   const ok = await Notification.requestPermission()
   if (ok !== "granted") { set(ok === "denied" ? "denied" : "off"); return ok === "denied" ? null : "મંજૂરી ન મળી" }
@@ -58,13 +59,13 @@ export async function turnOn(book: BookId = readBook()): Promise<string | null> 
     set("on")
     return null
   } catch {
-    set("off")
+    set(books().length ? "on" : "off")
     return "ચાલુ ન થયું — ઇન્ટરનેટ તપાસીને ફરી પ્રયાસ કરો"
   }
 }
 
-/** Turns off that book's reminder; the browser unsubscribes once neither book's is on. */
-export async function turnOff(book: BookId = readBook()) {
+/** Turns off that book's reminder; the browser unsubscribes once all are off. */
+export async function turnOff(book: BookId = activeBook()) {
   const left = books().filter((b) => b !== book)
   setBooks(left)
   const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription()

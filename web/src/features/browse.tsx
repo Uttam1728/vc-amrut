@@ -7,6 +7,7 @@ import { GlassTile } from "@/components/glass"
 import { matches } from "@/lib/translit"
 import { toggleFavVach, useFavVachs, linkTo, useGlass, readBook } from "@/lib/store"
 import { type Data, SAVED_VACHS, parts, asciiDigits, prakaranRoute, vachLabel, shortCode, lastVach, type ByVach, vachCount, titles, total, images, L, SV_OTHER } from "@/lib/data"
+import {ReaderBack} from "./reader-back"
 import { HeaderButtons } from "@/features/nav"
 import { SearchInput } from "@/features/home"
 
@@ -78,6 +79,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
   const favs = useFavVachs()
   // coming back from a Vachanamrut: land on its row, not the top (after App's scroll-to-top on page change)
   useEffect(() => {
+    if(history.state?.readerSource)return
     const id = requestAnimationFrame(() => document.getElementById(`v${lastVach}`)?.scrollIntoView({ block: "center" }))
     return () => cancelAnimationFrame(id)
   }, [])
@@ -171,7 +173,7 @@ function GroupedPage<T>({ heading, placeholder, groups: makeGroups, tile, banner
   banner?: (name: string, items: T[], g: number) => React.ReactNode // replaces the plain heading
   list?: boolean // rows instead of the 2-up grid
 }) {
-  const [q, setQ] = useState("")
+  const [q, setQ] = useState<string>(()=>history.state?.readerSource?.filter ?? "")
   const [active, setActive] = useState(0)
   const query = q.trim()
   const groups = makeGroups(query).filter(([, ts]) => ts.length)
@@ -215,7 +217,7 @@ function GroupedPage<T>({ heading, placeholder, groups: makeGroups, tile, banner
     <div className="mx-auto max-w-5xl px-4 pb-10 md:px-10 md:pb-12">
       <div className="glow-header sticky top-0 z-10 -mx-4 px-4 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-2 md:-mx-10 md:px-10 md:pt-8">
         <div className="flex min-h-12 items-center justify-between">
-          <h1 className="text-base font-semibold tracking-tight md:font-serif md:text-3xl">{heading}</h1>
+          <div className="flex min-w-0 items-center"><ReaderBack/><h1 className="text-base font-semibold tracking-tight md:font-serif md:text-3xl">{heading}</h1></div>
           <div className="md:hidden"><HeaderButtons themeOnly /></div>
         </div>
         <div className="relative isolate mt-1 md:mt-4 md:max-w-md">

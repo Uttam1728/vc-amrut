@@ -12,10 +12,11 @@ import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { gunzipSync } from "node:zlib"
 import puppeteer from "puppeteer-core"
 
 const dist = path.resolve(import.meta.dirname, "../dist")
-const PORT = 4199
+const PORT = Number(process.env.OFFLINE_TEST_PORT || 4199)
 const BASE = `http://localhost:${PORT}`
 const CHROME = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
@@ -41,9 +42,15 @@ await check("offline worker has this build's version and file list", () => {
   assert.ok(precache.includes("/"), "the app page itself isn't saved")
   for (const u of precache) if (u !== "/") assert.ok(existsSync(path.join(dist, u)), `listed but missing: ${u}`)
 })
+await check("both compressed books match the original text", () => {
+  for (const name of ["subtopics.json", "vato.json"]) {
+    const file = path.join(dist, name)
+    assert.deepEqual(gunzipSync(readFileSync(file + ".bin")), readFileSync(file))
+  }
+})
 await check("every file the app uses is saved for offline", () => {
   const walk = (d) => readdirSync(d).flatMap((f) => (statSync(path.join(d, f)).isDirectory() ? walk(path.join(d, f)) : [path.join(d, f)]))
-  const used = new Set(["/subtopics.json", "/vach.json", "/manifest.webmanifest"])
+  const used = new Set(["/subtopics.json", "/vato.json", "/vach.json", "/manifest.webmanifest"])
   for (const f of walk(dist).filter((f) => /\.(html|js|css)$/.test(f) && !f.endsWith("sw.js")))
     for (const [, u] of readFileSync(f, "utf8").matchAll(/["'`(](\/(?:assets|img)\/[^"'`)?#\s]+)/g)) used.add(u) // minified JS uses backticks
   // Font subsets for scripts the app never shows are deliberately not saved (see vite.config.ts).
@@ -59,7 +66,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: true,
 const original = sw
 try {
   for (let i = 0; ; i++) {
-    try { if ((await fetch(BASE)).ok) break } catch { /* not up yet */ }
+    try { if (await (await fetch(BASE + "/sw.js")).text() === sw) break } catch { /* not up yet */ }
     assert.ok(i < 120, `preview server didn't start:\n${serverLog}`); await wait(250)
   }
   const ctx = await browser.createBrowserContext() // fresh profile: nothing saved yet, like a new user
@@ -139,6 +146,14 @@ try {
       for (let i = 0; !navigator.serviceWorker.controller && i < 40; i++) await new Promise((r) => setTimeout(r, 250))
     })
     assert.equal(await page.evaluate(async (v) => (await (await caches.open(`vq-${v}`)).keys()).length, version), precache.length)
+  })
+
+  await check("only compressed copies of both books are cached", async () => {
+    const paths = await page.evaluate(async (v) => (await (await caches.open("vq-" + v)).keys()).map(r => new URL(r.url).pathname), version)
+    for (const url of ["/subtopics.json", "/vato.json"]) {
+      assert.ok(paths.includes(url + ".bin"))
+      assert.ok(!paths.includes(url))
+    }
   })
 
   // ═════════════════════════ PHONE, OFFLINE ═════════════════════════
@@ -422,7 +437,7 @@ try {
     await page.evaluate(() => document.querySelector("main section div[id^=v] a").click()); await wait(900)
     assert.ok(await count(TOP) > 0, "deck")
     if (await count('[aria-label="વિષય"]')) { await click('[aria-label="વિષય"]'); await wait(600); assert.equal(await sheet(), 1); await esc() }
-    await click('[aria-label="પાછા · બધાં વચનામૃત"]'); await wait(800)
+    await click('[aria-label="પાછા જાઓ"]'); await wait(800)
     assert.match(await hash(), /vachanamrut/)
   })
 

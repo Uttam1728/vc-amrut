@@ -1,5 +1,6 @@
 import { Niyam } from "./niyam"
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { ChevronLeft as BackIcon } from "lucide-react"
+import { Fragment, useMemo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Share, CalendarDays, ChevronLeft, ChevronRight, Dices, History, MessageSquareWarning, Search, Share2, Bookmark, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -14,22 +15,25 @@ import { HeaderButtons, BookSwitch } from "@/features/nav"
 import { ReminderCard } from "@/features/reminder"
 import { QuoteCard, DrawnCheck, FeedbackSheet } from "@/features/quote-card"
 
-export function Home({ data, byVach, unique, query, setQuery, topics, found, savedCount }: {
+export function Home({ data, byVach, unique, query, setQuery, topics, found, savedCount, yogi }: {
   data: Data; byVach: ByVach; unique: Item[]; query: string; setQuery: (q: string) => void
-  topics: string[]; found: Found<Quote> | null; savedCount: number
+  yogi?:{daily:Item[];link:(it:Item)=>string;names:string[]}; topics: string[]; found: Found<Quote> | null; savedCount: number
 }) {
   const q = query.trim()
-  const todayList = todays(data)
-  const sv = readBook() === "sv"
+  const todayList = yogi?.daily ?? todays(data)
+  const lastYogi=yogi&&unique.find(it=>it.quote.vach===localStorage.ygLast)
+  const browse=yogi?"/yogi-gita#topics":linkTo({t:TOPICS})
+  const sv = !!yogi || readBook() === "sv"
   const img = images()
-  const [picks] = useState(() => [...Object.keys(data)].sort(() => Math.random() - 0.5).slice(0, 4))
+  const picks = useMemo(() => [...Object.keys(data)].sort(() => Math.random() - 0.5).slice(0, 4),[data])
   // six Vachanamruts to try — only ones with a few amrut bindu, so the deck isn't nearly empty
-  const [vachPicks] = useState(() => [...byVach.keys()].filter((n) => vachCount(byVach, n) >= 3).sort(() => Math.random() - 0.5).slice(0, 6).sort((a, b) => a - b))
+  const vachPicks=useMemo(() => [...byVach.keys()].filter((n) => vachCount(byVach, n) >= 3).sort(() => Math.random() - 0.5).slice(0, 6).sort((a, b) => a - b),[byVach])
   const [feedback, setFeedback] = useState(false)
-  const last = new URLSearchParams(localStorage.getItem("last") ?? "")
+  const last = new URLSearchParams(localStorage.getItem("last:"+readBook())??localStorage.getItem("last") ?? "")
   const lastTopic = last.get("t")
   const random = () => {
     const it = unique[Math.floor(Math.random() * unique.length)]
+    if(yogi){location.assign(yogi.link(it)+"&fromList");return}
     const quotes = data[it.topic].find((s) => s.name === it.sub)!.quotes!
     nav({ t: it.topic, s: it.sub, q: quotes.findIndex((x) => quoteKey(x) === quoteKey(it.quote)) + 1 })
   }
@@ -37,14 +41,10 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, sav
   return (
     <div className="mx-auto max-w-5xl px-4 pb-10 md:px-10 md:py-10">
       {/* banner: the Vachanamrut being spoken / Gunatitanand Swami — tells a first-time reader what this is */}
-      <header className={cn("relative -mx-4 overflow-hidden rounded-b-3xl md:mx-0 md:rounded-3xl", sv && "bg-[linear-gradient(260deg,#3a1d0e_0%,#8a4a1c_45%,#e8a04a_100%)]")}>
-        {sv ? (
-          // Swami's portrait on the right fading into the saffron wash, the title on the left (like the Vachanamrut banner)
-          <img src={img.sabha.src} alt={img.sabha.alt} title={imageCredit()}
-            className="ml-auto h-64 w-auto max-w-[70%] object-cover object-[50%_20%] [mask-image:linear-gradient(to_left,black_45%,transparent_98%)] md:h-80" />
-        ) : (
-          <img src={img.sabha.src} alt={img.sabha.alt} title={imageCredit()} className="h-64 w-full object-cover object-[65%_35%] md:h-80" />
-        )}
+      <header className={cn("relative -mx-4 overflow-hidden rounded-b-3xl md:mx-0 md:rounded-3xl", yogi?"bg-[#12344e]":sv && "bg-[linear-gradient(260deg,#3a1d0e_0%,#8a4a1c_45%,#e8a04a_100%)]")}>
+        <img hidden={sv} src="/img/sabha.webp" alt="વચનામૃત" className="h-64 w-full object-cover object-[65%_35%] md:h-80" />
+        <img hidden={!sv||!!yogi} src="/img/gunatitanand.webp" alt="અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામી" className="ml-auto h-64 w-auto max-w-[70%] object-cover object-[50%_20%] [mask-image:linear-gradient(to_left,black_45%,transparent_98%)] md:h-80" />
+        <img hidden={!yogi} src="/yogi-cover.webp" alt="યોગીજી મહારાજ" className="ml-auto h-64 w-[84%] object-cover object-[30%_50%] [mask-image:linear-gradient(to_left,black_60%,transparent_100%)] md:h-80"/>
         <div className={cn("absolute inset-0", sv ? "bg-gradient-to-t from-black/45 to-transparent" : "bg-gradient-to-t from-black/80 via-black/25 to-transparent")} />
         <BookSwitch onImage className="absolute top-[calc(env(safe-area-inset-top,0px)+0.75rem)] left-3 md:hidden" />
         <div className="absolute right-2 top-[calc(env(safe-area-inset-top,0px)+0.5rem)] rounded-full bg-background/60 backdrop-blur-md md:hidden">
@@ -60,26 +60,26 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, sav
       {/* phone search (desktop has it in the sidebar) */}
       <div className="glow-header sticky top-0 z-10 -mx-4 px-4 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-3 md:hidden">
         <div className="relative isolate">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <SearchInput value={query} onChange={setQuery} placeholder={`વિષય કે ${L().one} શોધો… / English`} className="h-11 rounded-xl pl-9" />
+          {query?<button className="absolute left-0 z-10 grid size-11 place-items-center" aria-label="શોધ બંધ કરો" onClick={()=>setQuery("")}><BackIcon className="size-5"/></button>:<Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />}
+          <SearchInput value={query} onChange={setQuery} placeholder={yogi?"વિભાગ કે શબ્દ શોધો…":`વિષય કે ${L().one} શોધો… / English`} className="h-11 rounded-xl pl-9" />
         </div>
       </div>
 
       {!q && (
         <div className="enter">
           <InstallHint />
-          <ReminderCard />
+          <ReminderCard key={yogi ? "reminder-yg" : "reminder-" + readBook()} />
           {!sv && <Niyam byVach={byVach} />}
-          {todayList.length > 0 && <TodayCarousel items={todayList} />}
+          {todayList.length > 0 && <TodayCarousel key={yogi?"yg":readBook()} items={todayList} />}
 
           <div className="mt-3 grid grid-cols-3 gap-2 md:mt-4 md:gap-3">
-            {lastTopic && (lastTopic === SAVED || lastTopic === TODAY || vachNo(lastTopic) || lastTopic in data) ? (
+            {yogi ? <QuickLink href={lastYogi?yogi.link(lastYogi):browse} icon={<History className="size-[18px]" />} label={lastYogi?"આગળ વાંચો":"વાંચવાનું શરૂ કરો"} sub={lastYogi?.topic??"૬ વિભાગ"}/> : lastTopic && (lastTopic === SAVED || lastTopic === TODAY || vachNo(lastTopic) || lastTopic in data) ? (
               <QuickLink href={linkTo({ t: lastTopic, s: last.get("s") ?? undefined, q: Number(last.get("q")) || undefined })} icon={<History className="size-[18px]" />} label="આગળ વાંચો" sub={vachNo(lastTopic) ? vachLabel(vachNo(lastTopic))[0] : lastTopic.split(" · ")[0]} />
             ) : (
-              <QuickLink href={linkTo({ t: TOPICS })} icon={<History className="size-[18px]" />} label="વાંચવાનું શરૂ કરો" sub={`${Object.keys(data).length} વિષય`} />
+              <QuickLink href={browse} icon={<History className="size-[18px]" />} label="વાંચવાનું શરૂ કરો" sub={`${Object.keys(data).length} વિષય`} />
             )}
             <QuickLink onClick={random} icon={<Dices className="size-[18px]" />} label="આજે શું વાંચું?" sub={`એક ${L().one}`} />
-            <QuickLink href={linkTo({ t: SAVED })} icon={<Bookmark className="size-[18px]" />} label="સાચવેલાં" sub={`${savedCount} ${L().unit}`} />
+            <QuickLink href={yogi?"/yogi-gita#saved":linkTo({ t: SAVED })} icon={<Bookmark className="size-[18px]" />} label="સાચવેલાં" sub={`${savedCount} ${L().unit}`} />
           </div>
         </div>
       )}
@@ -87,25 +87,25 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, sav
       {topics.length > 0 && (
         <>
           <h3 className="mt-10 mb-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {q ? `વિષયો · ${topics.length}` : "આજે વાંચવા જેવા વિષયો"}
+            {yogi ? (q?"વિભાગો":"આજે વાંચવા જેવા વિભાગો") : q ? `વિષયો · ${topics.length}` : "આજે વાંચવા જેવા વિષયો"}
           </h3>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
             {(q ? topics : picks).map((t, n) => (
               <GlassTile key={t}>
-              <a href={linkTo({ t })} onClick={() => setQuery("")}
+              <a href={yogi?"/yogi-gita?deck="+yogi.names.indexOf(t):linkTo({ t })} onClick={() => !yogi&&setQuery("")}
                 style={{ animationDelay: `${Math.min(n * 12, 240)}ms` }}
                 className="press enter flex min-h-20 flex-col justify-between gap-2 rounded-2xl border bg-card p-3.5 transition-colors duration-150 hover:border-saffron/40">
                 <span className="text-base leading-snug font-medium">{t}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{data[t].length} {L().sub}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{yogi?data[t][0].count:data[t].length} {yogi?"કાર્ડ":L().sub}</span>
               </a>
               </GlassTile>
             ))}
           </div>
           {!q && (
             <GlassTile>
-            <a href={linkTo({ t: TOPICS })}
+            <a href={browse}
               className="press group mt-3 flex items-center justify-center gap-1.5 rounded-2xl border border-dashed py-3.5 text-sm font-medium text-saffron transition-colors duration-150 hover:border-saffron/50">
-              બધા {Object.keys(data).length} વિષયો જુઓ · Explore more
+              {yogi?"બધા ૬ વિભાગો જુઓ":<>બધા {Object.keys(data).length} વિષયો જુઓ · Explore more</>}
               <ChevronRight className="size-4 transition-transform duration-200 ease-(--ease-out) group-hover:translate-x-0.5" />
             </a>
             </GlassTile>
@@ -149,10 +149,14 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, sav
 
       {!q && (
         <section className="mt-12 overflow-hidden rounded-3xl border bg-card md:grid md:grid-cols-[2fr_3fr]">
-          <img src={img.mahant.src} alt={img.mahant.alt} title={imageCredit()} loading="lazy" className={cn("h-60 w-full object-cover md:h-full", sv ? "object-[50%_15%]" : "object-[62%_35%]")} />
+          <img src={yogi?"/yogi-cover.webp":img.mahant.src} alt={yogi?"યોગીજી મહારાજ":img.mahant.alt} title={yogi?"અનિર્દેશ":imageCredit()} loading="lazy" className={cn("h-60 w-full object-cover md:h-full", yogi?"object-[50%_52%]":sv ? "object-[50%_15%]" : "object-[62%_35%]")} />
           <div className="card-glow p-5 md:p-8">
-            <p className="text-xs font-medium tracking-wide text-saffron">{L().name} વિશે · About</p>
-            {sv ? (<>
+            <p className="text-xs font-medium tracking-wide text-saffron">{L().name} વિશે{!yogi&&" · About"}</p>
+            {yogi ? (<>
+              <h2 className="mt-2 font-serif text-2xl font-semibold tracking-tight">બ્રહ્મસ્વરૂપ યોગીજી મહારાજની યોગી ગીતા</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">યોગીજી મહારાજનો હસ્તલિખિત પત્ર, સૂનૃતના સાત મુદ્દા, મહેળાવમાં કરેલી પ્રાર્થના, જીવન ભાવના અને હૃદયની વાતો અહીં વાંચી શકો છો. નિવેદનમાં પ્રમુખસ્વામી મહારાજ અને યોગીજી મહારાજના આશીર્વાદ પત્રો છે.</p>
+              <a className="mt-2 block text-sm text-saffron" href="https://www.anirdesh.com/yogi-gita/">મૂળ ગ્રંથ · અનિર્દેશ ↗</a>
+            </>) : sv ? (<>
               <h2 className="mt-2 font-serif text-2xl font-semibold tracking-tight">અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામીની વાતો</h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                 ગુણાતીતાનંદ સ્વામીએ સત્સંગીઓને કરેલી વાતોનો સંગ્રહ એટલે સ્વામીની વાતો. અહીં તેનાં {parts().length} પ્રકરણની {unique.length} વાતો {Object.keys(data).length} વિષયોમાં ગોઠવેલી છે.
@@ -165,7 +169,7 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, sav
                 ભગવાન સ્વામિનારાયણે આપેલા ૨૭૩ ઉપદેશો એટલે વચનામૃત. અહીં તેમાંથી {unique.length} અમૃત બિંદુ {Object.keys(data).length} વિષયોમાં ગોઠવેલાં છે.
               </p>
             </>)}
-            <a href={linkTo({ t: TOPICS })}
+            <a href={browse}
               className="press mt-5 inline-flex items-center gap-1 rounded-full bg-saffron px-4 py-2 text-sm font-medium text-white">
               વાંચવાનું શરૂ કરો <ChevronRight className="size-4" />
             </a>
@@ -251,10 +255,11 @@ function InstallHint() {
 /** Share the app itself (not one quote): phone share sheet, or copy the link with a drawn ✓. */
 export function ShareAppButton({ compact }: { compact?: boolean }) {
   const [copied, setCopied] = useState(false)
-  const url = `${location.origin}/`
-  const text = "વચનામૃત અને સ્વામીની વાતોનાં અમૃત બિંદુ — વિષય પ્રમાણે વાંચો, સાચવો અને મિત્રોને મોકલો 🙏"
+  const yg=location.pathname==="/yogi-gita"
+  const url = location.origin+(yg?"/yogi-gita":"/")
+  const text = yg?"બ્રહ્મસ્વરૂપ યોગીજી મહારાજની યોગી ગીતા વાંચો 🙏":"વચનામૃત અને સ્વામીની વાતોનાં અમૃત બિંદુ — વિષય પ્રમાણે વાંચો, સાચવો અને મિત્રોને મોકલો 🙏"
   const go = async () => {
-    if (navigator.share && matchMedia("(pointer: coarse)").matches) return void navigator.share({ title: "વચનામૃત અમૃત બિંદુ", text, url }).catch(() => {})
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) return void navigator.share({ title: yg?"યોગી ગીતા":"વચનામૃત અમૃત બિંદુ", text, url }).catch(() => {})
     await navigator.clipboard?.writeText(`${text}\n${url}`).catch(() => {})
     setCopied(true)
     setTimeout(() => setCopied(false), 1600)
@@ -280,7 +285,7 @@ export function ShareAppButton({ compact }: { compact?: boolean }) {
  * One card per view on phones, two on desktop (with arrows). Tapping a card opens Today at that card.
  */
 const CLONES = 2
-function TodayCarousel({ items }: { items: Item[] }) {
+export function TodayCarousel({ items }: { items: Item[] }) {
   const n = items.length
   const [at, setAt] = useState(0)
   const track = useRef<HTMLDivElement>(null)
@@ -314,7 +319,7 @@ function TodayCarousel({ items }: { items: Item[] }) {
           const copy = i < CLONES || i >= CLONES + n
           return (
             <div key={i} aria-hidden={copy || undefined} className="w-full shrink-0 snap-center px-4 md:w-1/2 md:snap-start md:px-1.5" aria-label={`${k + 1} / ${n}`}>
-              <a href={linkTo({ t: TODAY, q: k + 1 })} tabIndex={copy ? -1 : undefined}
+              <a href={it.quote.vachno<0?"/yogi-gita?deck=today&n="+k:linkTo({ t: TODAY, q: k + 1 })} tabIndex={copy ? -1 : undefined}
                 className="card-glow crystal press group relative block h-full overflow-hidden rounded-3xl border bg-card p-5 pt-[5.5rem] md:p-7 md:pt-28">
                 <img src={images().manuscript.src} alt="" aria-hidden className="absolute inset-x-0 top-0 h-20 w-full object-cover object-[50%_30%] opacity-90 dark:opacity-50 [mask-image:linear-gradient(to_bottom,black_40%,transparent)] md:h-24" />
                 <p className="relative flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -329,7 +334,7 @@ function TodayCarousel({ items }: { items: Item[] }) {
                     : it.quote.text}
                 </blockquote>
                 <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
-                  <span className="truncate">{it.topic} › {it.sub} · {it.quote.vach}</span>
+                  <span className="truncate">{it.topic} › {it.sub} · {it.quote.vachno<0?it.quote.no:it.quote.vach}</span>
                   <ChevronRight className="size-3.5 shrink-0 transition-transform duration-200 ease-(--ease-out) group-hover:translate-x-0.5" />
                 </p>
               </a>
@@ -408,7 +413,7 @@ function SearchResults({ q, results }: { q: string; results: (Item & { where: st
       </h3>
       <div className="space-y-3 md:space-y-4">
         {shown.map((r) => (
-          <QuoteCard key={quoteKey(r.quote)} item={r} url={linkTo({ a: quoteCode(r.quote) })} where={r.where} q={q} />
+          <QuoteCard key={quoteKey(r.quote)} item={r} url={r.quote.vachno<0?location.origin+"/yogi-gita?deck="+r.quote.vach.split("-")[0]+"&n="+(r.quote.no-1):linkTo({ a: quoteCode(r.quote) })} where={r.where} q={q} />
         ))}
       </div>
       {results.length > limit && (

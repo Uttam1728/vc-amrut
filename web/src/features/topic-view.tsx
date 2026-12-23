@@ -1,3 +1,4 @@
+import {ReaderBack} from "./reader-back"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Share, LoaderCircle, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, FileDown, Heart, ListPlus } from "lucide-react"
@@ -22,12 +23,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
   const ready = sections.every((s) => s.items)
   const vno = vachNo(title) // one Vachanamrut: the second picker filters by topic
   const chapter = isPrakaran(title)
-  const back = vno > 0 && (
-    <a href={linkTo({ t: VACHS })} aria-label={`પાછા · બધાં ${L().pages}`} data-tip={`બધાં ${L().pages}`}
-      className="press -ml-2.5 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground md:hidden">
-      <ChevronLeft className="size-5" />
-    </a>
-  )
+  const back = <ReaderBack index={!!vno}/>
   const dedupe = (its: Item[]) => [...new Map(its.map((i) => [quoteKey(i.quote), i])).values()] // a quote can sit under two topics
   const items = vno && !sub ? dedupe(shown.flatMap((s) => s.items ?? [])) : shown.flatMap((s) => s.items ?? [])
   const allCount = vno ? dedupe(sections.flatMap((s) => s.items ?? [])).length : sectionCount(inAll)
@@ -36,7 +32,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
   useEffect(() => {
     if (vno) setLastVach(initialVach)
   }, [vno, initialVach])
-  const link = (n: number) => linkTo({ a: quoteCode(items[n].quote) })
+  const link = (n: number) => items[n].quote.vachno<0 ? location.origin+"/yogi-gita?deck="+(title===TODAY?"today":pickerItems.indexOf(title))+"&n="+n : linkTo({ a: quoteCode(items[n].quote) })
   const [vachFull, , vachTitle] = vno ? vachLabel(vno) : ["", "", ""]
   const heading = chapter ? sections[0].name : title === TODAY ? L().today : title === SAVED ? "સાચવેલાં" : vno ? `${L().name} ${vachFull}` : title
   const meta =
@@ -86,22 +82,24 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
     }
     return wantsPdfFile() ? pdfFile(doc) : printPdf(doc)
   }
-  const pdfButton = !empty && <PdfButton onExport={exportPdf} />
+  const pdfButton = title!=="હસ્તલિખિત પત્ર" && !empty && <PdfButton onExport={exportPdf} />
 
   const bar = (
     <div className="glow-header sticky top-0 z-10 pt-[env(safe-area-inset-top,0px)]">
       <div className="flex min-h-12 items-center justify-between gap-2 pt-1.5 pr-1 pl-4">
+        <div className="flex min-w-0 items-center">{back}
         {title === TODAY ? (
           <p className="truncate text-base font-semibold tracking-tight">
             {L().today} <span className="font-normal text-muted-foreground">· {new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long" })}</span>
           </p>
         ) : vno ? (
-          <div className="flex min-w-0 items-center">{back}<p className="min-w-0 truncate text-base font-semibold tracking-tight">
+          <div className="flex min-w-0 items-center"><p className="min-w-0 truncate text-base font-semibold tracking-tight">
             {chapter ? heading : vachFull} {!chapter && <span className="font-normal text-muted-foreground">· {vachTitle}</span>}
           </p></div>
         ) : (
-          <SheetPicker asTitle label="વિષય" items={pickerItems} value={title} onChange={(t) => nav({ t })} count={pickerCount} />
+          <SheetPicker asTitle label="વિષય" items={pickerItems} value={title} onChange={(t) => location.pathname==="/yogi-gita" ? location.replace("/yogi-gita?deck="+pickerItems.indexOf(t)+(history.state?.fromReaderList?"&fromList":"")) : nav({ t })} count={pickerCount} />
         )}
+        </div>
         <div className="flex shrink-0 items-center">{fullText}{pdfButton}<HeaderButtons /></div>
       </div>
       {savedFilter && <div className="px-4 pt-1 pb-1"><SavedFilter value={savedFilter} /></div>}
@@ -129,6 +127,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
             items={items}
             start={(target ?? 1) - 1}
             onIndex={(n) => {
+              if(items[n].quote.vachno<0){localStorage.ygLast=items[n].quote.vach;history.replaceState({fromReaderList:history.state?.fromReaderList||new URLSearchParams(location.search).has("fromList")},"",link(n));return}
               if (chapter) setLastVach(items[n].quote.vachno)
               nav({ t: route.t, s: sub ?? undefined, q: n + 1 }, true)
             }}
@@ -149,6 +148,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
     <div key={sub ?? ""} className="enter mx-auto flex max-w-6xl gap-14 px-10 py-12 short:gap-8 short:px-6 short:py-4">
       <article className="max-w-3xl min-w-0 flex-1">
         <header className="mb-10 short:mb-4">
+          {location.pathname === "/yogi-gita" && <a href="/yogi-gita#topics" className="inline-flex items-center gap-2"><ChevronLeft /> વિભાગો</a>}
           {sub ? (
             <a href={subHref()} className="press inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
               <ChevronLeft className="size-4" /> {heading}

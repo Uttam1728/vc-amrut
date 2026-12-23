@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS push_subs (
   ip_hash     TEXT,                          -- salted hash only (for rate limiting), never the raw IP
   vach        INTEGER NOT NULL DEFAULT 1,    -- wants the 9:00 Vachanamrut reminder
   sv          INTEGER NOT NULL DEFAULT 0,    -- wants the 9:05 Swamini Vato reminder
+  yg          INTEGER NOT NULL DEFAULT 0,
+  last_sent_yg TEXT,
   last_sent_sv TEXT,                         -- last day the Swamini Vato reminder went out
   owner       INTEGER NOT NULL DEFAULT 0     -- 1 = the owner's phone: gets the open-feedback reminder
 );

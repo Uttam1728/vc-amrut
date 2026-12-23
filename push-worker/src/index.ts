@@ -1,9 +1,10 @@
 // vachanamrut-push — sends the daily reminders (crons in wrangler.toml): 9:00 AM India time the Vachanamrut,
-// 9:05 AM Swamini Vato, each to the browsers that turned that book's reminder on.
+// 9:05 AM Swamini Vato and Yogi Gita, each to the browsers that turned that book's reminder on.
 // Today's first quote, picked by the app's own code (web/src/lib/today.ts, lib/vato.ts), so it always matches Today.
 // Subscriptions come from the app via web/functions/api/push.ts, in the shared D1 database.
 import { buildPushHTTPRequest } from "@pushforge/builder"
-import { canonicalQuotes, cleanText, indiaDay, todaysPicks } from "../../web/src/lib/today"
+import { canonicalQuotes, cleanText, indiaDay, todaysPicks, yogiIndexes } from "../../web/src/lib/today"
+import groups from "../../web/src/yogi-gita.json"
 import { vachName } from "../../web/src/lib/vach"
 import { type Vat, vatoData } from "../../web/src/lib/vato"
 
@@ -15,16 +16,25 @@ type Sub = { endpoint: string; p256dh: string; auth: string }
 type Quote = { vachno: number; vach: string; text: string }
 
 const SITE = "https://vachanamrut-amrutbindu.pages.dev"
-type Book = "vach" | "sv"
+type Book = "vach" | "sv" | "yg"
 // Per book: the cron that sends it, the notification title, and the D1 columns (fixed names, never from a request).
 const BOOKS = {
   vach: { cron: "30 3 * * *", title: "આજનું અમૃત બિંદુ 🌅", on: "vach", last: "last_sent", tag: "today" },
+  yg: { cron: "35 3 * * *", title: "યોગી ગીતા · આજની પ્રેરણા 🌅", on: "yg", last: "last_sent_yg", tag: "today-yg" },
   sv: { cron: "35 3 * * *", title: "સ્વામીની વાતો · આજની વાત 🌅", on: "sv", last: "last_sent_sv", tag: "today-sv" },
 } as const
 const indiaDate = (day: number) => new Date(day * 864e5).toISOString().slice(0, 10)
 
 /** Today's message: the first of today's 5, cut to fit a notification. */
 async function todaysMessage(day: number, book: Book) {
+  if (book === "yg") {
+    const [life, heart] = groups
+    const [index] = yogiIndexes(day, life.length + heart.length)
+    const topic = index < life.length ? "જીવન ભાવના" : "હૃદયની વાતો"
+    const text = cleanText(index < life.length ? life[index] : heart[index - life.length]).trim()
+    const body = topic + "\n" + (text.length > 175 ? text.slice(0, 174).trimEnd() + "…" : text)
+    return { web_push: 8030, notification: { title: BOOKS.yg.title, body, navigate: SITE + "/yogi-gita?deck=today", lang: "gu", tag: BOOKS.yg.tag } }
+  }
   const get = (file: string) => fetch(`${SITE}/${file}`, { cf: { cacheTtl: 300 } } as RequestInit).then((r) => r.json())
   const data = book === "sv"
     ? vatoData(((await get("vato.json")) as { vato: Vat[] }).vato).data
@@ -111,9 +121,11 @@ async function sendAll(env: Env, book: Book, force = false) {
 
 export default {
   async scheduled(event: { cron: string }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
-    const book: Book = event.cron === BOOKS.sv.cron ? "sv" : "vach"
-    ctx.waitUntil(sendAll(env, book).then((r) => console.log("daily reminder", JSON.stringify(r))))
-    if (book === "vach") ctx.waitUntil(pingFeedback(env).then((r) => console.log("feedback ping", JSON.stringify(r))))
+    for (const book of Object.keys(BOOKS) as Book[]) {
+      if (event.cron === BOOKS[book].cron)
+        ctx.waitUntil(sendAll(env, book).then((r) => console.log("daily reminder", JSON.stringify(r))))
+    }
+    if (event.cron === BOOKS.vach.cron) ctx.waitUntil(pingFeedback(env).then((r) => console.log("feedback ping", JSON.stringify(r))))
   },
   // For the owner only: /send?key=…[&book=sv] sends now (a test, ignores "already sent today"). Without the key: nothing.
   async fetch(request: Request, env: Env) {

@@ -44,6 +44,7 @@ function PopoverContent({
         >
           <GlassPanelLayer frosted />
           <NoGlass value>{children}</NoGlass>
+          <PopoverPrimitive.Close aria-label="બંધ કરો" className="mt-1 min-h-10 rounded-md border-t px-3 font-medium text-saffron md:hidden">બંધ કરો</PopoverPrimitive.Close>
         </PopoverPrimitive.Popup>
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>

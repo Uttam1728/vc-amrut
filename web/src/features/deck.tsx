@@ -171,6 +171,8 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
 
   // Double-tap a card to add it to favorites (never removes — a second double-tap just replays the heart).
   const onTap = () => {
+    const q=items[order[i]].quote
+    if(q.vachno<=-501){window.dispatchEvent(new CustomEvent("letter",{detail:q.no}));return}
     const now = Date.now()
     if (now - lastTap.current < 320) {
       const it = items[order[i]]
@@ -235,7 +237,7 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
                       top && topLong && "[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] pb-6",
                     )}
                   >
-                    {it.quote.text}
+                    {it.quote.vachno<=-501?<img className="h-full w-full object-contain" draggable={false} src={"/yogi-pages/"+it.quote.no+".webp"} alt={it.quote.text}/>:it.quote.text}
                   </blockquote>
                   <figcaption className="mt-3">
                     <QuoteActions item={it} url={link(k)} advance={top && n > 1 ? () => toss(-1) : undefined} />
@@ -355,7 +357,7 @@ function JumpSheet({ items, current, onJump, onReorder }: { items: Item[]; curre
               className={cn("press my-0.5 flex w-full items-baseline gap-3 rounded-xl px-3 py-3 text-left", k === current && "bg-saffron-soft")}
             >
               <span className="w-7 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{k + 1}</span>
-              <span className="line-clamp-2 font-serif text-base leading-relaxed">{it.quote.text}</span>
+              <span className="line-clamp-2 font-serif text-base leading-relaxed">{it.quote.vachno<=-501?<img className="h-full w-full object-contain" draggable={false} src={"/yogi-pages/"+it.quote.no+".webp"} alt={it.quote.text}/>:it.quote.text}</span>
             </button>
           </div>
         ))}

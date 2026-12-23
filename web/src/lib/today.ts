@@ -8,6 +8,11 @@
 
 const PER_DAY = 5
 
+// Yogi Gita draws its daily cards from જીવન ભાવના and હૃદયની વાતો.
+export function yogiIndexes(day: number, count: number) {
+  return Array.from({ length: PER_DAY }, (_, i) => (day * PER_DAY + i * 17) % count)
+}
+
 type Quote = { vachno: number; text: string }
 type Sub<Q extends Quote> = { name: string; quotes?: Q[] }
 export type Pick<Q extends Quote> = { topic: string; sub: string; quote: Q }
@@ -69,13 +74,14 @@ function deck<T extends { topic: string }>(all: T[], round: number): T[] {
   return d
 }
 
-let cached: { list: unknown[]; round: number; deck: unknown[] } | undefined
+const rounds=new WeakMap<unknown[],{round:number;deck:unknown[]}>()
 /** The 5 quotes for `day` (default: today). Pass `canonicalQuotes(data)` so every device starts from the same list. */
 export function todaysPicks<T extends { topic: string }>(all: T[], day = localDay()): T[] {
   if (all.length <= PER_DAY) return all.slice()
   const daysPerRound = Math.floor(all.length / PER_DAY) // a few left-over quotes per round get dealt in later, reshuffled rounds
   const round = Math.floor(day / daysPerRound)
-  if (cached?.list !== all || cached.round !== round) cached = { list: all, round, deck: deck(all, round) }
+  let cached=rounds.get(all)
+  if(cached?.round!==round){cached={round,deck:deck(all,round)};rounds.set(all,cached)}
   const start = (day % daysPerRound) * PER_DAY
   return (cached.deck as T[]).slice(start, start + PER_DAY)
 }

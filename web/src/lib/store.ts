@@ -129,13 +129,14 @@ const withBook = (r: Route): Route => {
 const format = (r: Route) => formatRoute(withBook(encodeRoute(r)))
 /** Push a new view (back button works), or quietly replace (e.g. card position while swiping). */
 export function nav(r: Route, replace = false) {
-  if (r.t) localStorage.setItem("last", formatRoute(r)) // "continue where you left off" on Home
+  if (r.t) localStorage.setItem("last:"+readBook(), formatRoute(r)) // "continue where you left off" on Home
   // Swiping keeps the current view (whole topic, one subtopic, Today, or Saved).
   // Share links use the quote code; a view's position stays relative to that view.
   if (replace) {
     const view = encodeRoute({ t: r.t, s: r.s })
     const hash = r.q !== undefined && !r.a ? formatRoute(withBook({ ...view, q: r.q })) : format(r)
-    history.replaceState(null, "", "#" + hash)
+    history.replaceState(history.state?.cardOrigin ? history.state : null, "", "#" + hash)
+    if (r.t === "હોમ · Home" || r.t === "વચનામૃત · Vachanamrut") dispatchEvent(new HashChangeEvent("hashchange"))
   }
   else location.hash = format(r)
 }

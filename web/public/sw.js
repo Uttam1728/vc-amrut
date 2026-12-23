@@ -8,11 +8,17 @@ const VERSION = "dev"
 const PRECACHE = []
 const CACHE = `vq-${VERSION}`
 
+const books = new Set(["/subtopics.json", "/vato.json"])
+const nativeGzip = typeof DecompressionStream === "function"
+function cachePath(path) {
+  return nativeGzip && books.has(path) ? path + ".bin" : path
+}
+
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
       // cache: "reload" — straight from the server, never a stale copy from the browser's HTTP cache
-      .then((c) => c.addAll((PRECACHE.length ? PRECACHE : ["/"]).map((u) => new Request(u, { cache: "reload" }))))
+      .then((c) => c.addAll((PRECACHE.length ? PRECACHE : ["/"]).map((u) => new Request(cachePath(u), { cache: "reload" }))))
       .then(() => self.skipWaiting()),
   )
 })
@@ -38,6 +44,15 @@ self.addEventListener("fetch", (e) => {
     if (req.mode === "navigate") {
       const shell = await cache.match("/")
       if (shell) return shell
+    }
+    // Stream directly to the reader. Never write a second, expanded copy to storage.
+    if (nativeGzip && books.has(url.pathname)) {
+      const packed = await cache.match(cachePath(url.pathname))
+      if (packed) {
+        return new Response(packed.body.pipeThrough(new DecompressionStream("gzip")), {
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+        })
+      }
     }
     const hit = await cache.match(req, { ignoreSearch: req.mode === "navigate" })
     if (hit) return hit

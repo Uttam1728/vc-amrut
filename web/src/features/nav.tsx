@@ -5,19 +5,20 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { GlassLens } from "@/components/liquid-glass/glass-lens"
 import { GlassPanelLayer } from "@/components/glass"
-import { setTextSize, linkTo, toggleTheme, useDark, useTextSize, TEXT_SIZES, toggleGlass, useGlass, useBook, setBook } from "@/lib/store"
+import { setTextSize, linkTo, toggleTheme, useDark, useTextSize, TEXT_SIZES, toggleGlass, useGlass, useBook } from "@/lib/store"
 import { HOME, TOPICS, TODAY, SAVED, VACHS, vachNo, L } from "@/lib/data"
+import {load,selectBook} from "../library"
 import { ReminderSwitch } from "@/features/reminder"
 
 /** Phone navigation lives at the bottom, in thumb reach. Topics count as "Home" — that's where you pick them. */
 export function TabBar({ current }: { current: string }) {
   // Each tab is highlighted only where it leads: Home = the home page, Topics = any topic you're reading.
   // Today lives on Home (the carousel), so Home stays lit there.
-  const active = current === HOME || current === SAVED ? current : current === TODAY ? HOME : current === VACHS || vachNo(current) ? VACHS : TOPICS
+  const active = current === HOME || current === SAVED ? current : current === TODAY ? (location.pathname==="/yogi-gita"?VACHS:HOME) : current === VACHS || vachNo(current) ? VACHS : TOPICS
   const tabs = [
     [HOME, House, "હોમ"],
-    [TOPICS, BookOpen, "વિષયો"],
-    [VACHS, ScrollText, L().tab],
+    [TOPICS, BookOpen, location.pathname==="/yogi-gita"?"વિભાગો":"વિષયો"],
+    [VACHS, location.pathname==="/yogi-gita"?CalendarDays:ScrollText, L().tab],
     [SAVED, Bookmark, "સાચવેલાં"],
   ] as const
   const glass = useGlass()
@@ -31,7 +32,7 @@ export function TabBar({ current }: { current: string }) {
         {tabs.map(([t, Icon, label]) => {
           const on = t === active
           return (
-            <a key={t} role="tab" aria-selected={on} href={t === HOME ? "#" : linkTo({ t })} aria-current={on ? "page" : undefined}
+            <a key={t} role="tab" aria-selected={on} href={location.pathname==="/yogi-gita" ? "/yogi-gita"+(t===HOME?"":String(t)===TOPICS?"#topics":t===SAVED?"#saved":"?deck=today") : t === HOME ? "#" : linkTo({ t })} aria-current={on ? "page" : undefined}
               className={cn("press relative flex flex-1 flex-col items-center py-1.5 text-[0.6875rem] leading-tight", on ? "text-foreground [[data-glass-traveling]_&]:text-muted-foreground" : "text-muted-foreground")}>
               {on && <span data-glass-highlight className="absolute inset-0 rounded-[1.4rem] bg-saffron-soft [[data-glass-moving]_&]:opacity-0" />}
               <Icon className={cn("relative size-5", on && "text-saffron", on && t === SAVED && "fill-current")} strokeWidth={on ? 2.2 : 1.8} />
@@ -50,7 +51,7 @@ export function TabBar({ current }: { current: string }) {
         return (
           <a
             key={t}
-            href={t === HOME ? "#" : linkTo({ t })}
+            href={location.pathname==="/yogi-gita" ? "/yogi-gita"+(t===HOME?"":String(t)===TOPICS?"#topics":t===SAVED?"#saved":"?deck=today") : t === HOME ? "#" : linkTo({ t })}
             aria-current={on ? "page" : undefined}
             className={cn("press relative flex flex-1 flex-col items-center py-1.5 text-[0.6875rem] leading-tight transition-colors duration-150", on ? "text-foreground" : "text-muted-foreground")}
           >
@@ -68,7 +69,7 @@ export function TabBar({ current }: { current: string }) {
 export function SideRail({ current, onOpen, onSearch }: { current: string; onOpen: () => void; onSearch: () => void }) {
   const on = (t: string) => (t === VACHS ? current === VACHS || !!vachNo(current) : current === t)
   const item = "press grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-150 short:size-10"
-  const places = [[HOME, House, "હોમ"], [VACHS, ScrollText, L().tab], [TODAY, CalendarDays, L().today], [SAVED, Bookmark, "સાચવેલાં"]] as const
+  const places = [[HOME, House, "હોમ"], [VACHS, location.pathname==="/yogi-gita"?CalendarDays:ScrollText, L().tab], [TODAY, CalendarDays, L().today], [SAVED, Bookmark, "સાચવેલાં"]] as const
   return (
     <nav className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-3 short:gap-0.5 short:py-1.5" aria-label="મેનુ · Menu">
       <button onClick={onOpen} className={cn(item, "text-muted-foreground hover:text-foreground")} aria-label="મેનુ ખોલો · Expand sidebar" data-tip="મેનુ ખોલો">
@@ -76,7 +77,7 @@ export function SideRail({ current, onOpen, onSearch }: { current: string; onOpe
       </button>
       <div className="my-1 h-px w-8 shrink-0 bg-border short:my-0.5" />
       {places.map(([t, Icon, label]) => (
-        <a key={t} href={t === HOME ? "#" : linkTo({ t })} aria-label={label} data-tip={label} aria-current={on(t) ? "page" : undefined}
+        <a key={t} href={location.pathname==="/yogi-gita" ? "/yogi-gita"+(t===HOME?"":String(t)===TOPICS?"#topics":t===SAVED?"#saved":"?deck=today") : t === HOME ? "#" : linkTo({ t })} aria-label={label} data-tip={label} aria-current={on(t) ? "page" : undefined}
           className={cn(item, on(t) ? "bg-saffron-soft text-saffron" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}>
           <Icon className={cn("size-5", on(t) && t === SAVED && "fill-current")} strokeWidth={on(t) ? 2.2 : 1.8} />
         </a>
@@ -94,7 +95,7 @@ export function SideLink({ t, current, label, count, icon, onClick }: {
 }) {
   return (
     <a
-      href={t === HOME ? "#" : linkTo({ t })}
+      href={location.pathname==="/yogi-gita" ? "/yogi-gita"+(t===HOME?"":String(t)===TOPICS?"#topics":t===SAVED?"#saved":"?deck=today") : t === HOME ? "#" : linkTo({ t })}
       onClick={onClick}
       className={cn(
         "press flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm",
@@ -126,7 +127,7 @@ export function HeaderButtons({ themeOnly, onImage }: { themeOnly?: boolean; onI
       </PopoverTrigger>
       <PopoverContent align="end" initialFocus={false} className="w-auto gap-3 p-3">
         {!themeOnly && <div>
-          <p className="mb-1.5 px-0.5 text-xs text-muted-foreground">અક્ષરનું કદ · Text size</p>
+          <p className="mb-1.5 px-0.5 text-xs text-muted-foreground">અક્ષરનું કદ{location.pathname!=="/yogi-gita" && " · Text size"}</p>
           <div className="flex items-center gap-2">
             <Button variant="outline" className="press h-11 w-14 gap-0.5" disabled={size === 0} onClick={() => setTextSize(size - 1)} aria-label="નાના અક્ષર · Smaller">
               <span className="text-sm">A</span><Minus className="size-3.5" />
@@ -142,7 +143,7 @@ export function HeaderButtons({ themeOnly, onImage }: { themeOnly?: boolean; onI
           </div>
         </div>}
         <div className={cn(!themeOnly && "border-t pt-3")}>
-          <p className="mb-1.5 px-0.5 text-xs text-muted-foreground">થીમ · Theme</p>
+          <p className="mb-1.5 px-0.5 text-xs text-muted-foreground">થીમ{location.pathname!=="/yogi-gita" && " · Theme"}</p>
           <div className="grid grid-cols-2 gap-2">
             {[[false, "લાઇટ", Sun], [true, "ડાર્ક", Moon]].map(([d, label, Icon]) => (
               <Button key={String(d)} variant="outline" aria-pressed={dark === d} onClick={() => dark !== d && toggleTheme()}
@@ -166,7 +167,7 @@ function GlassSwitch() {
   return (
     <button role="switch" aria-checked={on} onClick={toggleGlass}
       className="press flex w-full items-center justify-between gap-3 border-t pt-3 pb-0.5 text-left text-sm">
-      <span>લિક્વિડ ગ્લાસ · Liquid glass <span className="block text-xs text-muted-foreground">પ્રયોગ · Experimental</span></span>
+      <span>લિક્વિડ ગ્લાસ{location.pathname!=="/yogi-gita" && " · Liquid glass"} <span className="block text-xs text-muted-foreground">પ્રયોગ{location.pathname!=="/yogi-gita" && " · Experimental"}</span></span>
       <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", on ? "bg-saffron" : "bg-muted-foreground/30")}>
         <span className={cn("absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow transition-transform duration-200 ease-(--ease-out)", on && "translate-x-5")} />
       </span>
@@ -181,14 +182,15 @@ function GlassSwitch() {
  * Switching opens that book's Home.
  */
 export function BookSwitch({ onImage, className }: { onImage?: boolean; className?: string }) {
-  const book = useBook()
+  const currentBook=useBook()
+  const book = location.pathname==="/yogi-gita"?"yg":currentBook
   return (
-    <div role="radiogroup" aria-label="ગ્રંથ · Book"
+    <div role="group" aria-label="ગ્રંથ · Book"
       className={cn("flex rounded-full p-0.5 text-sm", onImage ? "bg-black/45 text-white/85 backdrop-blur-md" : "bg-muted text-muted-foreground", className)}>
-      {([["vach", "વચનામૃત"], ["sv", "સ્વામીની વાતો"]] as const).map(([b, label]) => (
-        <button key={b} role="radio" aria-checked={book === b}
-          onClick={() => { if (book !== b) { history.replaceState(null, "", "#"); setBook(b) } }}
-          className={cn("press flex-1 rounded-full px-3 py-1.5 whitespace-nowrap transition-colors duration-150",
+      {([["vach", "વચનામૃત"], ["sv", "સ્વામીની વાતો"],["yg","યોગી ગીતા"]] as const).map(([b, label]) => (
+        <button key={b} aria-pressed={book === b}
+          onPointerDown={()=>void load(b).catch(()=>{})} onClick={()=>void selectBook(b)}
+          className={cn("press flex-1 rounded-full px-1.5 py-1.5 whitespace-nowrap transition-colors duration-150",
             book === b ? "bg-saffron font-medium text-white" : onImage ? "hover:text-white" : "hover:text-foreground")}>
           {label}
         </button>

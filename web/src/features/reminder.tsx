@@ -1,19 +1,21 @@
-// Daily reminder (9:00 Vachanamrut / 9:05 Swamini Vato): the switch in ⚙ and a one-time card on Home. Logic in lib/push.ts.
+// Daily reminder (9:00 Vachanamrut / 9:05 Swamini Vato and Yogi Gita): the switch in ⚙ and a one-time card on Home. Logic in lib/push.ts.
 import { useState } from "react"
 import { Bell, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { turnOff, turnOn, usePush } from "@/lib/push"
-import { type BookId, readBook } from "@/lib/store"
+import type { Book as BookId } from "../library"
+import { readBook } from "@/lib/store"
 
 // per book: the switch turns on the reminder of the book you're in
+const YG = () => location.pathname === "/yogi-gita"
 const SV = () => readBook() === "sv"
-const TITLE = () => (SV() ? "રોજ સવારે ૯:૦૫ વાગ્યે સ્વામીની વાત" : "રોજ સવારે ૯ વાગ્યે અમૃત બિંદુ")
-const WHAT = () => (SV() ? "દરરોજ સવારે ૯:૦૫ વાગ્યે આજની પહેલી વાત સૂચના તરીકે આવશે · Daily reminder, 9:05 AM"
+const TITLE = () => YG() ? "રોજ સવારે ૯:૦૫ વાગ્યે યોગી ગીતા" : (SV() ? "રોજ સવારે ૯:૦૫ વાગ્યે સ્વામીની વાત" : "રોજ સવારે ૯ વાગ્યે અમૃત બિંદુ")
+const WHAT = () => YG() ? "આજની પ્રેરણાનું પહેલું કાર્ડ સૂચના તરીકે આવશે." : (SV() ? "દરરોજ સવારે ૯:૦૫ વાગ્યે આજની પહેલી વાત સૂચના તરીકે આવશે · Daily reminder, 9:05 AM"
   : "દરરોજ સવારે ૯ વાગ્યે આજનું પહેલું અમૃત બિંદુ સૂચના તરીકે આવશે · Daily reminder, 9 AM")
-const CARD_KEY = () => (SV() ? "reminderCard-sv" : "reminderCard") // the Home card is offered once per book
+const CARD_KEY = () => YG() ? "reminderCard-yg" : (SV() ? "reminderCard-sv" : "reminderCard") // the Home card is offered once per book
 
-/** ⚙ → the daily reminder: one switch per book (both can be on), or what to do when it can't be switched here. */
+/** ⚙ → the daily reminder: one switch per book (independent choices), or what to do when it can't be switched here. */
 export function ReminderSwitch() {
   const state = usePush()
   const [note, setNote] = useState<string | null>(null)
@@ -28,8 +30,9 @@ export function ReminderSwitch() {
         <p className="leading-relaxed"><Bell className="mr-1 inline size-4 align-[-3px] text-muted-foreground" />{heading}
           <span className="block text-xs text-muted-foreground">સૂચનાઓ બંધ છે — ફોનના Settings → Notifications માં આ એપને મંજૂરી આપો</span></p>
       ) : (<>
-        <p><Bell className="mr-1 inline size-4 align-[-3px] text-saffron" />{heading} <span className="text-xs text-muted-foreground">· Daily reminder</span></p>
+        <p><Bell className="mr-1 inline size-4 align-[-3px] text-saffron" />{heading} {!YG() && <span className="text-xs text-muted-foreground">· Daily reminder</span>}</p>
         <BookReminder book="vach" label="વચનામૃત" time="૯:૦૦" onNote={setNote} />
+        <BookReminder book="yg" label="યોગી ગીતા" time="૯:૦૫" onNote={setNote} />
         <BookReminder book="sv" label="સ્વામીની વાતો" time="૯:૦૫" onNote={setNote} />
       </>)}
       {note && <p aria-live="polite" className="pt-1.5 text-xs text-saffron">{note}</p>}
@@ -59,11 +62,12 @@ function BookReminder({ book, label, time, onNote }: { book: BookId; label: stri
 /** Home: shown once, until it's turned on or closed. (iPhone in a Safari tab already gets the "add to Home Screen" card.) */
 export function ReminderCard() {
   const state = usePush()
-  const [closed, setClosed] = useState(() => !!localStorage.getItem(CARD_KEY()))
+  const cardKey = CARD_KEY()
+  const [closed, setClosed] = useState(() => !!localStorage.getItem(cardKey))
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   if (closed || state !== "off") return null
-  const close = () => (localStorage.setItem(CARD_KEY(), "1"), setClosed(true))
+  const close = () => (localStorage.setItem(cardKey, "1"), setClosed(true))
   const start = async () => {
     setBusy(true)
     const msg = await turnOn().finally(() => setBusy(false))
@@ -76,11 +80,11 @@ export function ReminderCard() {
         <p className="font-semibold">{TITLE()}</p>
         <p className="text-muted-foreground">{WHAT()}</p>
         <Button onClick={start} disabled={busy} className="press mt-2 h-9 rounded-full bg-saffron px-4 text-white hover:bg-saffron/90">
-          {busy ? "ચાલુ થાય છે…" : "ચાલુ કરો · Turn on"}
+          {busy ? "ચાલુ થાય છે…" : YG() ? "ચાલુ કરો" : "ચાલુ કરો · Turn on"}
         </Button>
         {note && <p aria-live="polite" className="pt-1.5 text-xs text-saffron">{note}</p>}
       </div>
-      <button onClick={close} aria-label="પછી · Not now" className="press -mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground">
+      <button onClick={close} aria-label={YG() ? "પછી" : "પછી · Not now"} className="press -mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground">
         <X className="size-4" />
       </button>
     </div>

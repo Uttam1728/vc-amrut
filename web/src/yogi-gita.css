@@ -1,0 +1,325 @@
+#cards {
+  position: relative;
+  overflow-x: clip;
+}
+#cards .section-grid .tile {
+  color: var(--foreground);
+}
+
+#root figure:has(blockquote > img[src^="/yogi-pages/"]) {
+  padding-top: 6px;
+  padding-bottom: 7px;
+}
+#root figure:has(blockquote > img[src^="/yogi-pages/"]) figcaption {
+  margin-top: 7px;
+}
+#root figure:has(blockquote > img[src^="/yogi-pages/"]) figcaption > div {
+  margin: 0;
+  justify-content: space-between;
+}
+#root figure:has(blockquote > img[src^="/yogi-pages/"]) figcaption span.flex-1 {
+  display: none;
+}
+#root figure blockquote:has(> img[src^="/yogi-pages/"]) {
+  background: #fffaff;
+  margin-top: 5px;
+}
+
+#root figure blockquote:has(> img[src^="/yogi-pages/"]) {
+  margin-inline: -1.5rem;
+  display: flex;
+  flex-direction: column;
+  mask-image: none;
+  padding-bottom: 0;
+}
+#root figure blockquote > img[src^="/yogi-pages/"] {
+  width: 100%;
+  height: auto;
+  flex: none;
+  margin-block: auto;
+}
+.prayer-deck figure blockquote {
+  white-space: pre-line;
+}
+@media (max-width: 420px) {
+  [aria-label="ગ્રંથ · Book"] {
+    font-size: 12px;
+    left: 8px;
+  }
+  [aria-label="ગ્રંથ · Book"] > * {
+    padding-inline: 5px;
+  }
+}
+#cards {
+  max-width: 600px;
+  margin: auto;
+  padding: 0 16px 112px;
+  --line: 1px solid var(--border);
+  --paper: var(--card);
+  --accent: var(--saffron);
+}
+#cards button,
+#cards a {
+  cursor: pointer;
+}
+#cards h1 {
+  font: 600 36px/1.45 var(--font-serif);
+}
+#cards input {
+  border: var(--line);
+  border-radius: 14px;
+  width: 100%;
+  height: 44px;
+  padding-left: 40px;
+  background: var(--paper);
+}
+#cards .box {
+  border: var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+  overflow: hidden;
+  margin-top: 16px;
+}
+#cards .banner {
+  height: 86px;
+  background:
+    linear-gradient(transparent 25%, var(--paper)),
+    url(/img/manuscript.webp) center 50% / cover;
+}
+#cards .pad {
+  padding: 9px 20px 16px;
+}
+#cards .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+#cards .row b,
+#cards .eyebrow {
+  font-size: 14px;
+  color: var(--accent);
+  font-weight: 600;
+}
+#cards .passage {
+  font: 500 21px/1.78 var(--font-serif);
+  white-space: pre-line;
+  margin: 18px 0;
+}
+#cards .clip {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#cards .chip {
+  background: var(--muted);
+  border-radius: 18px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+#cards .grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+#cards .tile {
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 18px;
+  padding: 14px 10px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+}
+#cards small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+}
+#cards .tile svg {
+  margin-bottom: 10px;
+  color: var(--accent);
+}
+#cards footer {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  width: min(94%, 560px);
+  padding: 5px;
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 40px;
+  box-shadow: 0 6px 28px #40200022;
+  z-index: 8;
+}
+#cards footer a {
+  flex: 1;
+  text-align: center;
+  padding: 7px 0;
+  font-size: 11px;
+  border-radius: 30px;
+}
+#cards footer svg {
+  margin: auto auto 4px;
+}
+#cards .selected {
+  color: var(--accent);
+  background: #ef8b2324;
+}
+#cards .head {
+  padding: 24px 0 12px;
+  font: 600 25px var(--font-serif);
+}
+#cards .dots {
+  text-align: center;
+  color: var(--accent);
+  padding: 7px;
+  font-size: 13px;
+  letter-spacing: 4px;
+}
+#cards .list {
+  display: block;
+  padding: 16px 4px;
+  border-bottom: var(--line);
+  font: 500 17px/1.65 var(--font-serif);
+}
+@media (max-width: 355px) {
+  #cards .switch a {
+    padding-inline: 4px;
+  }
+  #cards .switch {
+    font-size: 12px;
+  }
+}
+#cards .sections-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 0 0 26px 26px;
+  margin: 0 -16px 16px;
+  padding: 16px 21px 20px;
+  background: #12344e;
+  color: white;
+}
+#cards .sections-banner:after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 37%;
+  z-index: -1;
+  background: url(/yogi-cover.webp) 0 44%/119% auto no-repeat;
+  mask-image: linear-gradient(to right, transparent, #000 43%);
+}
+#cards .sections-banner a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  font-size: 15px;
+}
+#cards .sections-banner h1 {
+  margin: 9px 0 3px;
+  font-size: 30px;
+}
+#cards .sections-banner p {
+  font-size: 14px;
+  color: #f2e7d6;
+}
+#cards .section-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#cards .section-grid .tile {
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  justify-content: space-between;
+  box-shadow: 0 3px 9px #3b261506;
+}
+#cards .section-grid strong {
+  font: 600 clamp(16px, 4.55vw, 19px)/1.42 var(--font-serif);
+}
+#cards .section-grid svg {
+  margin: 0;
+}
+#cards .section-grid .row > svg {
+  color: var(--muted-foreground);
+  width: 16px;
+}
+#cards .medal {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--saffron-soft);
+  color: var(--accent);
+  width: 36px;
+  height: 36px;
+}
+#cards .meter {
+  height: 5px;
+  background: var(--muted);
+  border-radius: 12px;
+  overflow: hidden;
+}
+#cards .meter i {
+  display: block;
+  background: var(--accent);
+  height: 100%;
+  border-radius: 12px;
+}
+#cards .section-grid small {
+  margin: 0;
+  font-size: 13px;
+}
+#cards .resume {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 17px;
+  margin-bottom: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  background: var(--saffron-soft);
+  color: var(--accent);
+}
+#cards .resume span {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+}
+#cards .resume strong {
+  display: block;
+  font-size: 16px;
+  color: var(--foreground);
+  margin-top: 2px;
+}
+@media (max-height: 780px) {
+  #cards .section-grid .tile {
+    gap: 6px;
+    padding: 11px;
+  }
+  #cards .sections-banner {
+    padding-block: 9px;
+  }
+  #cards .sections-banner h1 {
+    margin: 0;
+  }
+}
+@media (max-width: 350px) {
+  #cards .section-grid .tile {
+    padding: 9px;
+  }
+  #cards .section-grid {
+    gap: 8px;
+  }
+  #cards .section-grid small {
+    font-size: 11px;
+  }
+}

@@ -9,9 +9,9 @@ export const isSV = (vachno: number) => vachno > SV_BASE
 const VACH_WORDS = { prev: "પાછલું અમૃત બિંદુ", next: "આગલું અમૃત બિંદુ", list: "બધાં અમૃત બિંદુઓની યાદી", one: "અમૃત બિંદુ", unit: "અમૃત બિંદુ", today: "આજનાં અમૃત બિંદુ", name: "વચનામૃત", app: "વચનામૃત અમૃત બિંદુ", en: "Vachanamrut", tab: "વચનામૃત", pages: "વચનામૃત", sub: "પેટા વિષય" }
 const SV_WORDS = { prev: "પાછલી વાત", next: "આગલી વાત", list: "બધી વાતોની યાદી", one: "વાત", unit: "વાતો", today: "આજની વાતો", name: "સ્વામીની વાતો", app: "સ્વામીની વાતો", en: "Swamini Vato", tab: "પ્રકરણ", pages: "વાતો", sub: "પ્રકરણ" }
 /** Words that change with the book: one quote / a count of them ("અમૃત બિંદુ" / "વાત", "વાતો"), Today, its name, the app's name, the third tab, what its pages and subtopics are called. */
-export const L = () => (readBook() === "sv" ? SV_WORDS : VACH_WORDS)
+export const L = () => location.pathname==="/yogi-gita" ? {...SV_WORDS, today:"આજની પ્રેરણા",tab:"આજની પ્રેરણા", name:"યોગી ગીતા",app:"યોગી ગીતા",en:"Yogi Gita",one:"કાર્ડ",unit:"કાર્ડ",list:"બધાં કાર્ડની યાદી",prev:"પાછલું કાર્ડ",next:"આગલું કાર્ડ"} : (readBook() === "sv" ? SV_WORDS : VACH_WORDS)
 /** "વચનામૃત ગઢડા પ્રથમ ૧" / "સ્વામીની વાતો ૧/૭": a quote's full reference, by the book it comes from (Saved mixes both). */
-export const refName = (q: Quote) => (isSV(q.vachno) ? `સ્વામીની વાતો ${q.vach}` : `વચનામૃત ${vachName(q.vach)}`)
+export const refName = (q: Quote) => q.vachno<0 && q.vach.startsWith("3-") ? "યોગી ગીતા · "+["પાંચ વાર્તા", "ભક્તિમાં ત્રણ વિઘ્ન", "માહાત્મ્યે યુક્ત ભક્તિ", "મુદ્દો ૧", "મુદ્દો ૨", "મુદ્દો ૩", "મુદ્દો ૪", "મુદ્દો ૫", "મુદ્દો ૬", "મુદ્દો ૭"][q.no-1] : q.vachno<0 ? "યોગી ગીતા · "+["જીવન ભાવના","હૃદયની વાતો","પ્રાર્થના","મુદ્દો","નિવેદન","હસ્તલિખિત પત્ર"][Number(q.vach.split("-")[0])]+" "+guDigits(q.no) : (isSV(q.vachno) ? `સ્વામીની વાતો ${q.vach}` : `વચનામૃત ${vachName(q.vach)}`)
 
 type Subtopic = { name: string; count: number | null; quotes?: Quote[] }
 export type Data = Record<string, Subtopic[]>
@@ -88,7 +88,7 @@ export { vachName } // shared with the reminder sender
 // kept on globalThis so a dev hot-reload of this file doesn't blank them while the loaded data stays on screen
 export const titles: Record<string, string> = ((globalThis as { vachTitles?: Record<string, string> }).vachTitles ??= {})
 
-export const vachUrl = (n: number) => `https://www.anirdesh.com/vachanamrut/index.php?format=gu&vachno=${n}`
+export const vachUrl = (n: number) => n<0 ? "/yogi-gita?section="+["jivan_bhavana","hrudayni_vato","prarthana","sunrut","nivedan","patro"][Math.floor(-n/100)] : `https://www.anirdesh.com/vachanamrut/index.php?format=gu&vachno=${n}`
 export const total = (subs: Subtopic[]) => subs.reduce((n, s) => n + (s.count ?? 0), 0)
 const az = (a: string, b: string) => a.localeCompare(b, "gu", { numeric: true }) // "પ્રકરણ ૨" before "પ્રકરણ ૧૦"
 export const sortAZ = (d: Data): Data =>
@@ -104,16 +104,16 @@ export const useDesktop = () =>
 
 // Images: Wikimedia Commons, CC BY-SA 4.0, © BAPS Swaminarayan Sanstha. Credits are shown in Home's About section.
 export const IMAGES = {
-  sabha: { src: "/img/sabha.jpg", alt: "ગઢડામાં લીમડા નીચે ભગવાન સ્વામિનારાયણ પરમહંસોને વચનામૃત કહે છે", credit: "https://commons.wikimedia.org/wiki/File:Vachanamrut_Cover_Image.jpg" },
-  manuscript: { src: "/img/manuscript.jpg", alt: "વચનામૃતની મૂળ હસ્તપ્રત", credit: "https://commons.wikimedia.org/wiki/File:Manuscript.jpg" },
-  mahant: { src: "/img/mahant-swami.jpg", alt: "મહંત સ્વામી મહારાજ વચનામૃતનું નિરૂપણ કરે છે", credit: "https://commons.wikimedia.org/wiki/File:Mahant_Swami_Maharaj_discoursing_on_the_Vachanamrut.jpg" },
+  sabha: { src: "/img/sabha.webp", alt: "ગઢડામાં લીમડા નીચે ભગવાન સ્વામિનારાયણ પરમહંસોને વચનામૃત કહે છે", credit: "https://commons.wikimedia.org/wiki/File:Vachanamrut_Cover_Image.jpg" },
+  manuscript: { src: "/img/manuscript.webp", alt: "વચનામૃતની મૂળ હસ્તપ્રત", credit: "https://commons.wikimedia.org/wiki/File:Manuscript.jpg" },
+  mahant: { src: "/img/mahant-swami.webp", alt: "મહંત સ્વામી મહારાજ વચનામૃતનું નિરૂપણ કરે છે", credit: "https://commons.wikimedia.org/wiki/File:Mahant_Swami_Maharaj_discoursing_on_the_Vachanamrut.jpg" },
 }
 // Swamini Vato: two crops of one painting — Wikimedia Commons, Sadhu Amrutvijaydas, CC BY-SA 3.0.
 const SV_CREDIT = "https://commons.wikimedia.org/wiki/File:Gunatitanad_Swami.jpg"
 const SV_IMAGES: typeof IMAGES = {
-  sabha: { src: "/img/gunatitanand.jpg", alt: "અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામી", credit: SV_CREDIT },
+  sabha: { src: "/img/gunatitanand.webp", alt: "અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામી", credit: SV_CREDIT },
   manuscript: IMAGES.manuscript, // the same manuscript as the Vachanamrut
-  mahant: { src: "/img/gunatitanand-full.jpg", alt: "અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામી વાતો કરે છે", credit: SV_CREDIT },
+  mahant: { src: "/img/gunatitanand-full.webp", alt: "અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામી વાતો કરે છે", credit: SV_CREDIT },
 }
 /** This book's pictures: the Home banner (sabha), the strip on Today's card (manuscript), the About card (mahant). */
 export const images = () => (readBook() === "sv" ? SV_IMAGES : IMAGES)

@@ -1,6 +1,7 @@
+import {LetterShare} from "../letter"
 import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { BookOpen, Check, ArrowUpRight, Copy, Heart, ImageIcon, MessageSquareWarning, ListChecks, ListPlus, MessageCircle, Plus, Send, Share2, Trash2 } from "lucide-react"
+import { Maximize2, BookOpen, Check, ArrowUpRight, Copy, Heart, ImageIcon, MessageSquareWarning, ListChecks, ListPlus, MessageCircle, Plus, Send, Share2, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
@@ -16,10 +17,14 @@ import { guDigits, FAV, vachRoute, refName, titles, vachUrl, isSV } from "@/lib/
 
 /** Which Vachanamrut a quote is from — shown on top of every card; tap to read it in full. */
 export function VachRef({ item, sub }: { item: Item; sub?: string }) {
+  if(item.quote.vachno<=-501)return <div className="flex items-center justify-between">
+    <span className="text-sm font-semibold text-saffron">પાનું {guDigits(item.quote.no)} <span className="font-normal text-muted-foreground">/ ૧૫</span></span>
+    <button className="flex min-h-11 items-center gap-2 text-sm" onClick={()=>window.dispatchEvent(new CustomEvent("letter",{detail:item.quote.no}))}><Maximize2 className="size-4"/>મોટું જુઓ</button>
+  </div>
   return (
     <div className="mb-4">
       {/* opens every amrut bindu from this Vachanamrut */}
-      <a href={linkTo({ t: vachRoute(item.quote.vachno) })}
+      <a href={item.quote.vachno<0?vachUrl(item.quote.vachno):linkTo({ t: vachRoute(item.quote.vachno) })}
         className="press text-sm leading-snug font-semibold tracking-tight text-saffron">
         {refName(item.quote)}
         {titles[item.quote.vachno] && <span className="font-normal text-muted-foreground"> · {titles[item.quote.vachno]}</span>}
@@ -54,7 +59,7 @@ export function QuoteCard({ id, item, url, flash, where, q }: { id?: string; ite
     >
       <VachRef item={item} sub={where?.join("  ·  ")} />
       <blockquote className="font-serif text-(length:--qs) leading-[1.95] text-card-foreground">
-        {q ? <Highlight text={item.quote.text} q={q} /> : item.quote.text}
+        {item.quote.vachno<=-501?<button onClick={()=>window.dispatchEvent(new CustomEvent("letter",{detail:item.quote.no}))}><img src={"/yogi-pages/"+item.quote.no+".webp"} alt={item.quote.text}/></button>:q ? <Highlight text={item.quote.text} q={q} /> : item.quote.text}
       </blockquote>
       <figcaption className="mt-4">
         <QuoteActions item={item} url={url} />
@@ -134,14 +139,14 @@ export function QuoteActions({ item, url, advance }: { item: Item; url: string; 
         </motion.span>
       </Button>
       <ListMenu item={item} />
-      <ShareMenu item={item} url={url} onReport={() => setReport(true)} />
+      {item.quote.vachno<=-501?<LetterShare n={item.quote.no}/>:<ShareMenu item={item} url={url} onReport={() => setReport(true)} />}
       <ReadButton key={quoteKey(item.quote)} item={item} advance={advance} />
       <FeedbackSheet open={report} onOpenChange={setReport} item={item} />
       <span className="flex-1" />
       {/* a Swamini Vato card already holds the whole vat */}
-      {!isSV(item.quote.vachno) && <Badge
+      {item.quote.vachno > -501 && !isSV(item.quote.vachno) && <Badge
         variant="outline"
-        render={<a href={vachUrl(item.quote.vachno)} target="_blank" rel="noreferrer" />}
+        render={<a href={vachUrl(item.quote.vachno)} target={item.quote.vachno<0?"_self":"_blank"} rel={item.quote.vachno<0?undefined:"noreferrer"} />}
         className="press h-7 gap-1 px-2.5 font-normal text-muted-foreground hover:text-foreground"
       >
         પૂરું વાંચો
@@ -188,7 +193,7 @@ function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; 
     return () => clearTimeout(t)
   }, [done])
 
-  const sv = isSV(item.quote.vachno)
+  const yg=item.quote.vachno<0, sv = isSV(item.quote.vachno)
   // The link opens the quote's own book, not the one on screen: Saved's "બધાં" and lists mix both books.
   const url = (() => {
     const u = new URL(viewUrl), p = new URLSearchParams(u.hash.slice(1))
@@ -199,15 +204,15 @@ function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; 
   })()
   const opts = (type: "image/jpeg" | "image/png" = "image/jpeg") => ({
     text: item.quote.text, reference: refName(item.quote), title: titles[item.quote.vachno],
-    topic: `${item.topic} › ${item.sub}`, app: sv ? "સ્વામીની વાતો" : "વચનામૃત અમૃત બિંદુ", site: location.host, type,
-    book: sv ? "સ્વામીની વાતો" : "વચનામૃત", portrait: sv ? "/img/gunatitanand.jpg" : "/img/maharaj.jpg",
+    topic: `${item.topic} › ${item.sub}`, app: yg ? "યોગી ગીતા" : sv ? "સ્વામીની વાતો" : "વચનામૃત અમૃત બિંદુ", site: location.host, type,
+    book: yg ? "યોગી ગીતા" : sv ? "સ્વામીની વાતો" : "વચનામૃત", portrait: yg ? "/yogi-cover.webp" : sv ? "/img/gunatitanand.webp" : "/img/maharaj.webp",
     // ponytail: Vachanamrut has no cut-out yet (the Maharaj one is from a BAPS painting, needs permission), so its short quotes use the small portrait
     figure: sv ? "/img/gunatitanand-cut.webp" : undefined,
     theme: document.documentElement.classList.contains("dark") ? ("dark" as const) : ("light" as const),
   })
   const card = (type?: "image/jpeg" | "image/png") => quoteCard(opts(type))
   const cards = () => quoteCards(opts()) // very long quotes come back as 2–4 parts
-  const name = sv ? `swamini-vato-${item.quote.vachno}` : `vachanamrut-${item.quote.vachno}`
+  const name = yg ? "yogi-gita-"+item.quote.vach : sv ? `swamini-vato-${item.quote.vachno}` : `vachanamrut-${item.quote.vachno}`
   // Draw the picture as soon as the menu opens: Safari only allows the share sheet right after a tap,
   // so it must be ready by the time WhatsApp/Telegram/X is tapped.
   const ready = useRef<Promise<Blob[]> | null>(null)

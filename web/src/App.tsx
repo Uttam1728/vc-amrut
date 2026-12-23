@@ -1,14 +1,17 @@
 import { useMonthlyReadings } from "./features/niyam"
-import { useEffect, useLayoutEffect, useMemo, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { CalendarDays, Heart, House, ListChecks, Search, Bookmark, ScrollText, PanelLeftClose } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { search } from "@/lib/search"
 import { isLatin, matches } from "@/lib/translit"
-import { createQuoteLinks } from "@/lib/quoteLinks"
-import { type Item, type Route, type BookId, useFavVachs, linkTo, formatRoute, setRouteEncoder, nav, quoteKey, useLists, useRoute, useSaved, readBook, setBook } from "@/lib/store"
-import { type Data, type Section, HOME, TOPICS, TODAY, TODAY_COUNT, todays, FAV, SAVED, VACHS, parts, isPrakaran, vachNo, vachLabel, shortCode, type ByVach, vachItems, titles, total, sortAZ, images, L, isSV, vatoToData } from "@/lib/data"
+import {subscribe,snapshot,selectBook,initialBook,dailyItems,names,ygLink} from "./library"
+import {Viewer} from "./letter"
+import {YogiIndex} from "./yogi-gita"
+import {useSyncExternalStore} from "react"
+import { type Item, type Route, type BookId, useFavVachs, linkTo, formatRoute, nav, quoteKey, useLists, useRoute, useSaved, readBook } from "@/lib/store"
+import { type Section, HOME, TOPICS, TODAY, TODAY_COUNT, todays, FAV, SAVED, VACHS, parts, isPrakaran, vachNo, vachLabel, shortCode, type ByVach, vachItems, total, images, L, isSV } from "@/lib/data"
 import { takeScroll } from "@/lib/updateReady"
 import { TabBar, SideRail, SideLink, HeaderButtons, BookSwitch } from "@/features/nav"
 import { TopicView } from "@/features/topic-view"
@@ -18,10 +21,47 @@ import { TopicsPage, VachPage } from "@/features/browse"
 
 export default function App() {
   useMonthlyReadings()
-  const [data, setData] = useState<Data | null>(null)
-  const [query, setQuery] = useState("")
+  const model=useSyncExternalStore(subscribe,snapshot)
+  const data=model?.data
+  const yg=model?.book==="yg"
+  const view=model?.book??initialBook()
+  const [queries,setQueries]=useState<Record<string,string>>({})
+  const query=queries[view]??history.state?.readerSource?.query??""
+  const setQuery=(q:string)=>setQueries(prev=>({...prev,[view]:q}))
+
+  const sourceQuery=useRef(query);sourceQuery.current=query
+  useEffect(()=>{
+    const restore=()=>{
+      const state=history.state?.readerSource
+      if(!state)return
+      setQueries(prev=>({...prev,[location.pathname==="/yogi-gita"?"yg":readBook()]:state.query??""}))
+      requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelector("main")?.scrollTo(0,state.y)))
+    }
+    const entered=(e:HashChangeEvent)=>{
+      if(pending===e.oldURL){
+        history.replaceState({cardOrigin:true},"")
+        pending=""
+      }
+    }
+    let pending=""
+    const remember=(e:MouseEvent)=>{
+      const target=e.target as Element
+      if(e.metaKey||e.ctrlKey||target.closest('[aria-label="પાછા જાઓ"]'))return
+      const main=document.querySelector("main")
+      if(!main||!target.closest("a,button"))return
+      if(target.closest('[aria-label="ગ્રંથ · Book"]'))return
+      if(main.querySelector("figure[aria-hidden]")&&!target.closest("nav"))return
+      history.replaceState({...history.state,readerSource:{query:sourceQuery.current,filter:main.querySelector<HTMLInputElement>(".glow-header input")?.value,y:main.scrollTop}},"")
+      pending=location.href
+      setTimeout(()=>{pending=""},500)
+    }
+    addEventListener("click",remember,true)
+    addEventListener("popstate",restore)
+    addEventListener("hashchange",entered)
+    return ()=>{removeEventListener("click",remember,true);removeEventListener("popstate",restore);removeEventListener("hashchange",entered)}
+  },[])
   const urlRoute = useRoute()
-  const [shortRoutes, setShortRoutes] = useState(new Map<string, Route>())
+  const shortRoutes=model?.links.routes??new Map<string,Route>()
   const route = useMemo(() => {
     const target = urlRoute.a ? shortRoutes.get(urlRoute.a) : undefined
     return target ? { ...target, s: urlRoute.s ?? target.s, q: urlRoute.q ?? target.q } : urlRoute
@@ -31,65 +71,30 @@ export default function App() {
   const favVachs = useFavVachs()
   const [sideFeedback, setSideFeedback] = useState(false)
   const book = readBook()
-  useEffect(() => void (document.title = book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : "વચનામૃત અમૃત બિંદુ · Vachanamrut Amrut Bindu"), [book])
+  useEffect(() => void (document.title = yg?"યોગી ગીતા":book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : "વચનામૃત અમૃત બિંદુ · Vachanamrut Amrut Bindu"), [book,yg])
   // Saved shows the book you're in; "બધાં" shows both (saved quotes keep their full text, so the other book needn't load)
   const [savedBook, setSavedBook] = useState<BookId | "all">(book)
   // Sidebar can fold to an icon rail. First visit: folded on short screens (a phone turned sideways), open otherwise; then your choice is kept.
   const [folded, setFolded] = useState(() => { const v = localStorage.getItem("sideFolded"); return v ? v === "1" : innerHeight < 560 })
   const toggleSide = () => setFolded((f) => (localStorage.setItem("sideFolded", f ? "0" : "1"), !f))
 
-  useEffect(() => {
-    const load = book === "sv"
-      ? fetch("/vato.json").then((r) => r.json()).then(vatoToData)
-      : Promise.all([fetch("/subtopics.json").then((r) => r.json()), fetch("/vach.json").then((r) => r.json())])
-          .then(([d, t]: [Data, Record<string, string>]) => (Object.assign(titles, t), d))
-    load.then((d: Data) => {
-      // Quotes cut out of dialogue keep the speech's closing quote mark with no opening one (86 on the source) — drop it.
-      for (const subs of Object.values(d))
-        for (const s of subs)
-          for (const q of s.quotes ?? []) if ((q.text.match(/["“”]/g) ?? []).length % 2) q.text = q.text.replace(/\s*["”]\s*$/, "")
-      const sorted = sortAZ(d)
-      const links = createQuoteLinks(sorted, { home: HOME, topics: TOPICS, today: TODAY, saved: SAVED, vachanamrut: VACHS })
-      setRouteEncoder(links.shorten)
-      setShortRoutes(links.routes)
-      // A Swamini Vato link that lost its "b=sv" (shared from Saved's "બધાં" before Dec 2026): not a Vachanamrut code, so try that book.
-      const p = new URLSearchParams(location.hash.slice(1))
-      const a = p.get("a")
-      if (book === "vach" && a && !links.routes.has(a)) {
-        p.set("b", "sv")
-        history.replaceState(null, "", "#" + p.toString())
-        dispatchEvent(new HashChangeEvent("hashchange"))
-      }
-      setData(sorted)
-    })
-  }, [book])
-
-  // A link into the other book switches to it (main.tsx then starts the app afresh with that book).
-  useEffect(() => { if ((urlRoute.b ?? "vach") !== book && (urlRoute.b || urlRoute.a || (urlRoute.t && urlRoute.t !== "random"))) setBook(urlRoute.b ?? "vach") }, [urlRoute, book])
-
-  // Every quote once (some are filed under two subtopics on the source site).
-  const unique = useMemo(() => {
-    if (!data) return []
-    const seen = new Map<string, Item>()
-    for (const [topic, subs] of Object.entries(data))
-      for (const s of subs) for (const quote of s.quotes ?? []) if (!seen.has(quoteKey(quote))) seen.set(quoteKey(quote), { topic, sub: s.name, quote })
-    return [...seen.values()]
-  }, [data])
-
-  const byVach: ByVach = useMemo(() => {
-    const m: ByVach = new Map()
-    for (const [topic, subs] of Object.entries(data ?? {}))
-      for (const s of subs)
-        for (const quote of s.quotes ?? []) {
-          const ts = m.get(quote.vachno) ?? m.set(quote.vachno, new Map()).get(quote.vachno)!
-          const items = ts.get(topic) ?? ts.set(topic, []).get(topic)!
-          if (!items.some((i) => quoteKey(i.quote) === quoteKey(quote))) items.push({ topic, sub: s.name, quote })
-        }
-    return m
-  }, [data])
+  useEffect(()=>{
+    if(!model||yg)return
+    const {a,b}=urlRoute
+    if(a&&book==="vach"&&!shortRoutes.has(a)){
+      const p=new URLSearchParams(location.hash.slice(1));p.set("b","sv")
+      history.replaceState(null,"","#"+p)
+      dispatchEvent(new HashChangeEvent("hashchange"))
+      return
+    }
+    if((urlRoute.t||a)&&book!==(b??"vach"))void selectBook(b??"vach",false)
+  },[urlRoute,model,book,shortRoutes,yg])
+  const unique=model?.unique??[]
+  const byVach:ByVach=model?.byVach??new Map()
+  useLayoutEffect(()=>{setSavedBook(book)},[book])
 
   const topics = data ? Object.keys(data) : []
-  const current = route.t && (route.t === TODAY || route.t === SAVED || route.t === TOPICS || route.t === VACHS || byVach.has(vachNo(route.t)) || (data && route.t in data)) ? route.t : HOME
+  const current = yg ? HOME : route.t && (route.t === TODAY || route.t === SAVED || route.t === TOPICS || route.t === VACHS || byVach.has(vachNo(route.t)) || (data && route.t in data)) ? route.t : HOME
   useLayoutEffect(() => void document.querySelector("main")?.scrollTo(0, 0), [current])
   // an update reloaded the app: back to the same place, once the quotes are there
   useEffect(() => {
@@ -108,7 +113,7 @@ export default function App() {
   useEffect(() => {
     if (current === HOME || current === TOPICS || current === VACHS) return
     const here = formatRoute({ ...route, t: current })
-    localStorage.setItem("last", here)
+    localStorage.setItem("last:"+book,here)
     if (current !== TODAY && current !== SAVED && !vachNo(current)) localStorage.setItem("lastTopic", here) // where the Topics tab returns to
   }, [route, current])
 
@@ -121,7 +126,7 @@ export default function App() {
     }
     // Saved: favorites first, then the student's own lists — each one shows up as a "subtopic".
     if (current === SAVED) {
-      const keep = (it: Item) => savedBook === "all" || (isSV(it.quote.vachno) ? "sv" : "vach") === savedBook
+      const keep = (it: Item) => it.quote.vachno>=0 && (savedBook === "all" || (isSV(it.quote.vachno) ? "sv" : "vach") === savedBook)
       return [
         { name: FAV, items: saved.filter(keep) }, ...lists.map((l) => ({ ...l, items: l.items.filter(keep) })),
         ...favVachs.filter((n) => byVach.has(n)).map((n) => ({ name: `${shortCode(vachLabel(n)[0])} · ${vachLabel(n)[2]}`, items: vachItems(byVach.get(n)!), vach: true })),
@@ -146,20 +151,30 @@ export default function App() {
   const q = query.trim()
   const searching = q.length >= (isLatin(q) ? 3 : 2) // shorter English only filters topic names
 
-  const found = useMemo(() => (data && searching ? search(data, q, quoteKey) : null), [data, q, searching])
+  const found = useMemo(() => yg && q ? {topics:topics.filter(t=>t.includes(q)),subs:[],results:unique.filter(it=>it.quote.text.includes(q)).map(it=>({...it,where:[it.topic]}))} : (data && searching ? search(data, q, quoteKey) : null), [data, q, searching])
   // by name only: a topic isn't a match because one of its quotes has the word (the quote itself is in the results)
   const visibleTopics = found ? found.topics : q ? topics.filter((t) => matches(t, q)) : topics
   const pickerItems = [TODAY, SAVED, ...topics]
-  const savedCount = saved.length + lists.reduce((n, l) => n + l.items.length, 0)
+  const savedCount = yg?saved.filter(it=>it.quote.vachno<0).length:saved.length + lists.reduce((n, l) => n + l.items.length, 0)
   const pickerCount = (t: string) => (t === TODAY ? TODAY_COUNT : t === SAVED ? savedCount : data ? total(data[t]) : 0)
 
+  if(yg && (urlRoute.t==="topics"||urlRoute.t==="saved"))return <YogiIndex saved={urlRoute.t==="saved"}/>
   return (
     <div className="flex h-dvh flex-col bg-background md:flex-row">
       {/* Sidebar (desktop) */}
       {/* Landscape iPhone: the notch sits at a side edge; the sidebar grows by that inset and keeps its content clear of it */}
       <aside className={cn("card-glow hidden shrink-0 flex-col border-r pl-[env(safe-area-inset-left,0px)] transition-[width] duration-200 ease-out md:flex",
-        folded ? "w-[calc(4rem+env(safe-area-inset-left,0px))]" : "w-[calc(20rem+env(safe-area-inset-left,0px))]")}>
-        {folded ? (
+        folded && !yg ? "w-[calc(4rem+env(safe-area-inset-left,0px))]" : "w-[calc(20rem+env(safe-area-inset-left,0px))]")}>
+        {yg ? <div className="space-y-4 p-5">
+          <div className="flex items-center justify-between"><strong>યોગી ગીતા</strong><HeaderButtons /></div>
+          <BookSwitch />
+          <SearchInput value={query} onChange={setQuery} placeholder="વિભાગ કે શબ્દ શોધો…" className="h-9 px-3" />
+          <nav className="grid gap-4">
+            <a href="#topics">વિભાગો</a>
+            <a href="/yogi-gita?deck=today">આજની પ્રેરણા</a>
+            <a href="#saved">સાચવેલાં</a>
+          </nav>
+        </div> : folded ? (
           <SideRail current={current} onOpen={toggleSide} onSearch={() => { toggleSide(); setTimeout(() => document.querySelector<HTMLInputElement>("aside input")?.focus(), 220) }} />
         ) : (<>
         <div className="space-y-4 p-5 pb-3 short:space-y-2 short:p-3 short:pb-2">
@@ -231,7 +246,7 @@ export default function App() {
         ) : current === VACHS && !searching ? (
           <VachPage byVach={byVach} />
         ) : searching || current === HOME ? (
-          <Home data={data} byVach={byVach} unique={unique} query={query} setQuery={setQuery} topics={visibleTopics} found={found} savedCount={savedCount} />
+          <Home yogi={yg?{daily:dailyItems(),link:ygLink,names}:undefined} data={data} byVach={byVach} unique={unique} query={query} setQuery={setQuery} topics={visibleTopics} found={found} savedCount={savedCount} />
         ) : (
           <TopicView
             key={current}
@@ -244,7 +259,7 @@ export default function App() {
           />
         )}
       </main>
-      <TabBar current={current} />
+      <TabBar current={current} />{yg&&<Viewer/>}
     </div>
   )
 }

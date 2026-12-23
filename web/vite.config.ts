@@ -2,6 +2,7 @@ import { onRequestGet } from './functions/api/niyam.ts'
 import { createHash } from 'crypto'
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs'
 import path from 'path'
+import { gzipSync } from 'node:zlib'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import basicSsl from '@vitejs/plugin-basic-ssl'
@@ -11,7 +12,8 @@ import { defineConfig, type Plugin } from 'vite'
  *  so the phone saves the whole app for offline, and each deploy installs as one complete new version. */
 function precacheList(): Plugin {
   // Font subsets for scripts the app never shows (Cyrillic, Vietnamese, Greek) aren't saved; the browser fetches them online if ever needed.
-  const skip = /(^|\/)(sw\.js|_headers|_redirects)$|\.map$|-(cyrillic|vietnamese|greek)(-ext)?-wght/
+  // Keep original photos available online, cache only their WebP copies.
+  const skip = /^(?:img\/[^/]+|yogi-cover|yogi-pages\/\d+)\.jpg$|(^|\/)(sw\.js|_headers|_redirects)$|\.map$|-(cyrillic|vietnamese|greek)(-ext)?-wght/
   return {
     name: 'precache-list',
     apply: 'build',
@@ -20,7 +22,14 @@ function precacheList(): Plugin {
       const walk = (dir: string): string[] =>
         readdirSync(dir).flatMap((f) => (statSync(path.join(dir, f)).isDirectory() ? walk(path.join(dir, f)) : [path.join(dir, f)]))
       const files = walk(dist).map((f) => path.relative(dist, f).split(path.sep).join('/')).filter((f) => !skip.test(f)).sort()
-      const hash = createHash('sha256')
+      // Keep plain JSON for the initial visit and browsers without native decompression.
+      // Generate the alternatives after walking dist so only one copy is cached.
+      // Use .bin because servers may decode .gz before it reaches Cache Storage.
+      for (const name of ['subtopics.json', 'vato.json']) {
+        const file = path.join(dist, name)
+        writeFileSync(file + '.bin', gzipSync(readFileSync(file), { level: 9 }))
+      }
+      const hash = createHash('sha256').update(readFileSync(path.join(dist, 'sw.js')))
       for (const f of files) hash.update(f).update(readFileSync(path.join(dist, f)))
       const urls = ['/', ...files.filter((f) => f !== 'index.html').map((f) => `/${f}`)]
       const sw = path.join(dist, 'sw.js')

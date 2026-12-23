@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { X, ChevronDown } from "lucide-react"
+import { X, ChevronDown, ArrowUpRight, Check } from "lucide-react"
 import { type ByVach, guDigits, titles, vachItems, vachLabel, vachUrl } from "@/lib/data"
 import { linkTo } from "@/lib/store"
 import { quoteCode } from "@/lib/quoteLinks"
@@ -33,9 +33,9 @@ function cached(id: number): string[] | undefined {
   return texts.get(id)
 }
 function download(id: number) {
-  if (cached(id) || !navigator.onLine) return
+  if (cached(id)) return
   if (!pending.has(id)) {
-    const work = fetch("/api/niyam?id=" + id, { signal: AbortSignal.timeout(15000) })
+    const work = fetch("/niyam/" + id + ".json", { signal: AbortSignal.timeout(15000) })
       .then(async (r) => {
         if (!r.ok) return
         const rows = await r.json()
@@ -116,7 +116,7 @@ export function Niyam({ byVach }: { byVach: ByVach }) {
       >
         <img
           alt=""
-          src="/img/manuscript.jpg"
+          src="/img/manuscript.webp"
           className="absolute top-0 right-0 h-1/2 w-1/2 object-cover opacity-25 [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_74%)]"
         />
         <span className="text-sm">
@@ -266,12 +266,13 @@ function Reader({ index, byVach, done, toggle }: { index: number; byVach: ByVach
             "વાંચન લાવી રહ્યા છીએ…"
           )}
         </div>
-        <div className="flex justify-between border-t py-2 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 border-t py-2 text-sm">
           <span>{toggle ? shortDate(today()) : range(index)}</span>
-          <a className="text-saffron underline" href={vachUrl(id)} target="_blank" rel="noreferrer">
-            મૂળ પાઠ · Anirdesh ↗
+          <a className="inline-flex items-center gap-1 whitespace-nowrap text-saffron underline" href={vachUrl(id)} target="_blank" rel="noreferrer">
+            મૂળ પાઠ · Anirdesh <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
           </a>
         </div>
+        {!toggle && rows && <PersonalRead key={id} id={id} />}
         {toggle && rows && (
           <button
             aria-pressed={done}
@@ -294,5 +295,32 @@ function Reader({ index, byVach, done, toggle }: { index: number; byVach: ByVach
         </div>
       )}
     </>
+  )
+}
+
+// Reading ahead never completes a scheduled day.
+function PersonalRead({ id }: { id: number }) {
+  const key = "read:full:" + id
+  const [count, setCount] = useState(() => Number(localStorage.getItem(key) || 0))
+  const [confirmed, setConfirmed] = useState(false)
+  useEffect(() => {
+    if (!confirmed) return
+    const timer = window.setTimeout(() => setConfirmed(false), 1500)
+    return () => clearTimeout(timer)
+  }, [confirmed])
+  return (
+    <button
+      className="flex items-center justify-center gap-2 rounded-xl bg-[#a6430b] p-3 font-semibold text-white disabled:bg-green-800"
+      disabled={confirmed}
+      aria-live="polite"
+      onClick={() => {
+        localStorage.setItem(key, String(count + 1))
+        setCount(count + 1)
+        setConfirmed(true)
+      }}
+    >
+      {confirmed && <Check className="size-5" aria-hidden="true" />}
+      {count ? guDigits(count) + " વાર વાંચ્યું" + (confirmed ? "" : " · ફરી વાંચ્યું") : "મેં વાંચ્યું"}
+    </button>
   )
 }
