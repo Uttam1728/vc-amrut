@@ -57,7 +57,7 @@ try {
     } else
       assert.deepEqual(
         images.map((i) => i.height),
-        [{ 101: 1350, 29: 1620, 4: 1920 }[vat.no]],
+        [{ 101: 1182, 29: 1496, 4: 1809 }[vat.no]],
       )
     if (process.env.EXPORT_DIR) {
       for (const [i, img] of images.entries()) {

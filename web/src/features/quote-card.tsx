@@ -11,8 +11,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { NoGlass } from "@/components/glass"
 import { splitAt } from "@/lib/search"
-import { vatoCards } from "@/lib/vatoShare"
-import { portraitCards } from "@/lib/portraitShare"
 import { quoteCards } from "@/lib/shareCard"
 import { type Item, createList, deleteList, inList, linkTo, isSaved, quoteKey, shareTargets, shareNote, toggleInList, toggleSaved, useLists, useSaved } from "@/lib/store"
 import { guDigits, FAV, vachRoute, refName, titles, vachUrl, isSV } from "@/lib/data"
@@ -205,21 +203,7 @@ function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; 
     u.hash = p.toString()
     return u.href
   })()
-  const vatoImages = (type: string, firstOnly = false) =>
-    vatoCards(item.quote.text, item.topic, item.quote.vach, type, firstOnly)
-  const cards = (type: "image/jpeg" | "image/png" = "image/jpeg") => {
-    if (sv) return vatoImages(type).then(result => result.files)
-    const o = {
-      text: item.quote.text, reference: refName(item.quote), title: titles[item.quote.vachno],
-      topic: `${item.topic} › ${item.sub}`, app: "વચનામૃત અમૃત બિંદુ", site: location.host, type,
-      book: "વચનામૃત", portrait: "/img/maharaj.webp",
-      theme: document.documentElement.classList.contains("dark") ? ("dark" as const) : ("light" as const),
-    }
-    if (!yg) return quoteCards(o)
-    const label = o.reference.replace(/^યોગી ગીતા · /, "").replace(/ ([૦-૯]+)$/, " · $1")
-    const author = item.quote.vach === "4-0" ? "પ્રમુખસ્વામી મહારાજ" : "બ્રહ્મસ્વરૂપ યોગીજી મહારાજ"
-    return portraitCards(o.text, label, author, "/yogi-cover.webp", type)
-  }
+  const cards = () => quoteCards(item).then(result => result.files)
   const name = yg ? "yogi-gita-"+item.quote.vach : sv ? `swamini-vato-${item.quote.vachno}` : `vachanamrut-${item.quote.vachno}`
   // Draw the picture as soon as the menu opens: Safari only allows the share sheet right after a tap,
   // so it must be ready by the time WhatsApp/Telegram/X is tapped.
@@ -242,7 +226,7 @@ function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; 
     // Browsers only allow copying pictures on https (or localhost); elsewhere save it instead and say why.
     if (!(isSecureContext && "ClipboardItem" in window && navigator.clipboard?.write))
       return void download().then(() => setDone("આ સરનામે કૉપિની મંજૂરી નથી (https જોઈએ) · ચિત્ર ડાઉનલોડ કર્યું"))
-    const images = sv ? vatoImages("image/png", true) : cards("image/png").then(files => ({ files, count: files.length }))
+    const images = quoteCards(item, "image/png", true)
     navigator.clipboard.write([new ClipboardItem({ "image/png": images.then(result => result.files[0]) })])
       .then(async () => {
         const { count } = await images
