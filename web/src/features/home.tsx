@@ -174,6 +174,10 @@ export function Home({ data, byVach, unique, query, setQuery, searching, results
               <Button variant="outline" className="press rounded-full" onClick={() => setFeedback(true)}>
                 <MessageSquareWarning className="size-4" /> સૂચન / ભૂલ જણાવો
               </Button>
+              {/* Only on a device where the owner has signed in; the page itself checks the sign-in (functions/api/admin.ts) */}
+              {localStorage.getItem("admin") && (
+                <a href="/api/admin" className="press inline-flex items-center rounded-full border border-saffron px-3 py-1 text-sm font-medium text-saffron">ઍડમિન</a>
+              )}
             </div>
             <FeedbackSheet open={feedback} onOpenChange={setFeedback} />
 

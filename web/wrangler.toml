@@ -3,6 +3,11 @@ name = "vachanamrut-amrutbindu"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
 
+# Google sign-in for /api/admin (public, not a secret; the family-tree app's client).
+# Who the admin is stays out of this public repo:  npx wrangler pages secret put ADMIN_EMAIL
+[vars]
+GOOGLE_CLIENT_ID = "541332340656-vc3kiplv8uvhj769v4eujjvmn4nqa9ue.apps.googleusercontent.com"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "vachanamrut-feedback"

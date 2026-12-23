@@ -40,6 +40,41 @@ async function todaysMessage(day: number, book: Book) {
   return { web_push: 8030, notification: { title: b.title, body, navigate: `${SITE}/#a=today${book === "sv" ? "&b=sv" : ""}`, lang: "gu", tag: b.tag } }
 }
 
+/** Send one notification to one browser. */
+async function push(env: Env, s: Sub, payload: object) {
+  const req = await buildPushHTTPRequest({
+    privateJWK: env.VAPID_PRIVATE,
+    subscription: { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+    // no "topic": Apple rejects it (400 BadWebPushTopic); the notification's own tag already replaces an older one
+    message: { payload: payload as never, adminContact: SITE, options: { ttl: 6 * 3600, urgency: "normal" } },
+  })
+  return fetch(req.endpoint, { method: "POST", headers: req.headers, body: req.body })
+}
+
+/** 9:00 AM: remind the owner (push_subs.owner = 1) of open feedback, every day until it is marked resolved. */
+export async function pingFeedback(env: Env, send = push) {
+  const { results: open } = await env.DB.prepare(
+    "SELECT id, kind, message, name FROM feedback WHERE resolved = ? ORDER BY id DESC",
+  ).bind(0).all<{ id: number; kind: string; message: string; name: string | null }>()
+  if (!open.length) return { open: 0, sent: 0 }
+  const label: Record<string, string> = { mistake: "ભૂલ", suggestion: "સૂચન" }
+  const lines = open.slice(0, 3).map((f) => {
+    const text = f.message.replace(/\s+/g, " ")
+    return `#${f.id} ${label[f.kind] ?? "અન્ય"}${f.name ? ` · ${f.name}` : ""}: ${text.length > 80 ? `${text.slice(0, 79)}…` : text}`
+  })
+  const payload = { web_push: 8030, notification: {
+    title: `${open.length} પ્રતિભાવ બાકી`, body: lines.join("\n"), navigate: `${SITE}/api/admin`, lang: "gu", tag: "feedback",
+  } }
+  const { results: owners } = await env.DB.prepare("SELECT endpoint, p256dh, auth FROM push_subs WHERE owner = ?").bind(1).all<Sub>()
+  let sent = 0
+  for (const o of owners) {
+    const r = await send(env, o, payload)
+    if (r.ok) sent++
+    else console.error("feedback ping failed", r.status)
+  }
+  return { open: open.length, sent }
+}
+
 /** Send to everyone not yet sent today. `force` (a test): send again even if already sent today. */
 async function sendAll(env: Env, book: Book, force = false) {
   const day = indiaDay()
@@ -56,13 +91,7 @@ async function sendAll(env: Env, book: Book, force = false) {
   for (let i = 0; i < subs.length; i += 20)
     await Promise.all(subs.slice(i, i + 20).map(async (s) => {
       try {
-        const req = await buildPushHTTPRequest({
-          privateJWK: env.VAPID_PRIVATE,
-          subscription: { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          // no "topic": Apple rejects it (400 BadWebPushTopic); the notification's own tag already replaces an older one
-          message: { payload, adminContact: SITE, options: { ttl: 6 * 3600, urgency: "normal" } },
-        })
-        const r = await fetch(req.endpoint, { method: "POST", headers: req.headers, body: req.body })
+        const r = await push(env, s, payload)
         if (r.ok) {
           count.sent++
           await env.DB.prepare(`UPDATE push_subs SET ${last} = ?, fails = 0 WHERE endpoint = ?`).bind(today, s.endpoint).run()
@@ -84,6 +113,7 @@ export default {
   async scheduled(event: { cron: string }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
     const book: Book = event.cron === BOOKS.sv.cron ? "sv" : "vach"
     ctx.waitUntil(sendAll(env, book).then((r) => console.log("daily reminder", JSON.stringify(r))))
+    if (book === "vach") ctx.waitUntil(pingFeedback(env).then((r) => console.log("feedback ping", JSON.stringify(r))))
   },
   // For the owner only: /send?key=…[&book=sv] sends now (a test, ignores "already sent today"). Without the key: nothing.
   async fetch(request: Request, env: Env) {
