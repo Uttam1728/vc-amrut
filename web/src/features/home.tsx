@@ -15,6 +15,8 @@ import { HeaderButtons, BookSwitch } from "@/features/nav"
 import { ReminderCard } from "@/features/reminder"
 import { QuoteCard, DrawnCheck, FeedbackSheet } from "@/features/quote-card"
 
+const appVersion = document.querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content
+
 export function Home({ data, byVach, unique, query, setQuery, topics, found, savedCount, yogi }: {
   data: Data; byVach: ByVach; unique: Item[]; query: string; setQuery: (q: string) => void
   yogi?:{daily:Item[];link:(it:Item)=>string;names:string[]}; topics: string[]; found: Found<Quote> | null; savedCount: number
@@ -183,6 +185,11 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, sav
                 <a href="/api/admin" className="press inline-flex items-center rounded-full border border-saffron px-3 py-1 text-sm font-medium text-saffron">ઍડમિન</a>
               )}
             </div>
+            {appVersion && (
+              <p className="mt-4 select-text text-xs tabular-nums text-muted-foreground">
+                ઍપની આવૃત્તિ <bdi dir="ltr">{appVersion}</bdi>
+              </p>
+            )}
             <FeedbackSheet open={feedback} onOpenChange={setFeedback} />
 
           </div>

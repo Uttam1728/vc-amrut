@@ -29,12 +29,20 @@ function precacheList(): Plugin {
         const file = path.join(dist, name)
         writeFileSync(file + '.bin', gzipSync(readFileSync(file), { level: 9 }))
       }
-      const hash = createHash('sha256').update(readFileSync(path.join(dist, 'sw.js')))
+      // Stamp the page itself so About identifies the running app even during an update.
+      const page = path.join(dist, 'index.html')
+      // Set RELEASE_VERSION to the India date and daily production sequence before deploying.
+      const release = readFileSync(path.join(import.meta.dirname, 'RELEASE_VERSION'), 'utf8').trim()
+      if (!/^\d{4}\.\d{2}\.\d{2}\.\d{2,}$/.test(release)) throw new Error('Expected YYYY.MM.DD.NN in RELEASE_VERSION')
+      const hash = createHash('sha256').update(readFileSync(path.join(dist, 'sw.js'))).update(release)
       for (const f of files) hash.update(f).update(readFileSync(path.join(dist, f)))
+      const version = hash.digest('hex').slice(0, 12)
+      const meta = `<meta name="app-version" content="${release}">`
+      writeFileSync(page, readFileSync(page, 'utf8').replace('</head>', meta + '</head>'))
       const urls = ['/', ...files.filter((f) => f !== 'index.html').map((f) => `/${f}`)]
       const sw = path.join(dist, 'sw.js')
       const src = readFileSync(sw, 'utf8')
-        .replace('const VERSION = "dev"', `const VERSION = "${hash.digest('hex').slice(0, 12)}"`)
+        .replace('const VERSION = "dev"', `const VERSION = "${version}"`)
         .replace('const PRECACHE = []', `const PRECACHE = ${JSON.stringify(urls)}`)
       if (src.includes('"dev"') || src.includes('PRECACHE = []')) throw new Error('precache-list: placeholders not found in sw.js')
       writeFileSync(sw, src)
