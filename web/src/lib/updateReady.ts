@@ -1,43 +1,37 @@
-import { useEffect, useState } from "react"
-
-/** Home-screen apps have no reload button and iPhone resumes the old copy, so: when the app comes back to the
- *  front (and every 30 min while open), compare our script file with the live site's; if it changed, offer the update.
- *  Returns the bar's state ("" = hidden) and what a tap does. */
-export function useUpdateReady() {
-  const [state, setState] = useState<"" | "ready" | "updating" | "failed">("")
-  useEffect(() => {
-    const mine = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/"]')?.getAttribute("src")
-    if (!import.meta.env.PROD || !mine) return
-    let last = 0
-    const check = async () => {
-      if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return
-      last = Date.now()
-      try {
-        const html = await (await fetch(`/?check=${Date.now()}`, { cache: "no-store" })).text()
-        const live = html.match(/<script[^>]+src="([^"]*\/assets\/[^"]+\.js)"/)?.[1]
-        if (live && live !== mine) setState((s) => s || "ready")
-      } catch { /* offline: try again next time */ }
-    }
-    check()
-    document.addEventListener("visibilitychange", check)
-    const t = setInterval(check, 30 * 60_000)
-    return () => (document.removeEventListener("visibilitychange", check), clearInterval(t))
-  }, [])
-
-  // Pages come from the saved copy (sw.js), so a plain reload shows the old version until the new one is fully saved:
-  // have the worker fetch it, and reload only when it takes over.
-  const update = async () => {
-    setState("updating")
-    const sw = navigator.serviceWorker
-    const reg = await sw?.getRegistration().catch(() => undefined)
-    if (!reg) return location.reload()
-    const fail = () => setState("failed")
-    sw.addEventListener("controllerchange", () => location.reload(), { once: true })
-    setTimeout(fail, 120_000)
-    try { await reg.update() } catch { return fail() } // offline
-    const next = reg.installing ?? reg.waiting
-    if (!next || next.state === "activated") return location.reload() // already saved
-    next.addEventListener("statechange", () => next.state === "redundant" && fail()) // a file didn't download
+/** Updates by itself, with no button. The worker (public/sw.js) saves a new version in the background and takes over only
+ *  when all of it is on the phone; then the page reloads on the same screen. Never while something is being typed or a
+ *  sheet is open: it waits until that's finished. Called once from main.tsx, production only. */
+export function keepUpdated() {
+  const sw = navigator.serviceWorker
+  let controlled = !!sw.controller // the very first worker taking over isn't an update
+  let waiting = false
+  const busy = () =>
+    [...document.querySelectorAll<HTMLInputElement>("input:not([type=checkbox], [type=radio], [type=range], [type=hidden]), textarea")].some((f) => f.value) || !!document.querySelector("[role=dialog], [role=menu]")
+  const reload = () => {
+    if (busy()) return void setTimeout(reload, 1000)
+    sessionStorage.setItem("updateScroll", String(document.querySelector("main")?.scrollTop ?? 0)) // the screen itself is in the address
+    location.reload()
   }
-  return [state, update] as const
+  sw.addEventListener("controllerchange", () => {
+    if (controlled && !waiting) (waiting = true, reload())
+    controlled = true
+  })
+  // The browser looks for a new version on opening. A home-screen app is resumed rather than opened, so also look when it
+  // comes back to the front (at most once a minute) and every 30 min.
+  let last = Date.now()
+  const look = () => {
+    if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return
+    last = Date.now()
+    sw.getRegistration().then((r) => r?.update()).catch(() => {}) // offline: next time
+  }
+  document.addEventListener("visibilitychange", look)
+  setInterval(look, 30 * 60_000)
+  sw.register("/sw.js", { updateViaCache: "none" }).catch(() => {})
+}
+
+/** After an update's reload: how far down the screen was (once), else null. */
+export function takeScroll() {
+  const y = sessionStorage.getItem("updateScroll")
+  sessionStorage.removeItem("updateScroll")
+  return y === null ? null : Number(y)
 }

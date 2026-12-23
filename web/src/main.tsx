@@ -4,6 +4,7 @@ import { MotionConfig } from 'motion/react'
 import './index.css'
 import App from './App.tsx'
 import { useBook } from './lib/store'
+import { keepUpdated } from './lib/updateReady'
 
 /** A switch of book (Vachanamrut ⇄ Swamini Vato) starts the app afresh with the other book's data. */
 function Root() {
@@ -12,16 +13,8 @@ function Root() {
 
 // Offline + installable. Production only: a caching worker would fight Vite's hot reload in dev.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  const wasControlled = !!navigator.serviceWorker.controller
-  let reloading = false
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (wasControlled && !reloading) {
-      reloading = true
-      location.reload()
-    }
-  })
   // The worker saves every file of the app on install (see public/sw.js), so offline works from the first visit.
-  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+  keepUpdated()
   // Ask the browser not to clear the saved app when the phone runs low on space.
   navigator.storage?.persist?.().catch(() => {})
 }

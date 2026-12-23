@@ -23,9 +23,11 @@ Deploy only when the user asks. The deploy commands are in PROJECT_NOTES.md → 
 
 | File | Owns |
 |------|------|
-| `web/src/App.tsx` | Shell: data load, route → screen, search results, sections per screen, desktop sidebar, update bar, loading skeleton |
+| `web/src/App.tsx` | Shell: data load, route → screen, search results, sections per screen, desktop sidebar, loading skeleton |
 | `web/src/lib/data.ts` | Shared types (Data, Section, ByVach), screen names (HOME/TODAY/SAVED/VACHS…), today's picks, Vachanamrut numbering/labels/codes, titles, IMAGES, `useDesktop` |
-| `web/src/lib/updateReady.ts` | `useUpdateReady`: checks whether a new deploy is live |
+| `web/src/lib/updateReady.ts` | `keepUpdated`: silent background update, then a reload on the same screen |
+| `web/src/lib/search.ts` | Gujarati search: matching and ranking (topics → subtopics → quotes) |
+| `web/functions/api/admin.ts` | Owner's page `/api/admin`: Google sign-in, feedback list, mark done |
 | `web/src/features/nav.tsx` | Phone tab bar, folded side rail, sidebar links, header buttons (theme / text size / glass) |
 | `web/src/features/pickers.tsx` | Topic/subtopic pickers (desktop combobox, phone sheet) |
 | `web/src/features/topic-view.tsx` | Topic/Today/Saved/one-Vachanamrut screen, PDF button, desktop list, "on this page" rail |

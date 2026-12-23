@@ -1,17 +1,15 @@
 import { useMonthlyReadings } from "./features/niyam"
 import { useEffect, useLayoutEffect, useMemo, useState } from "react"
-import { AnimatePresence, motion } from "motion/react"
-import { CalendarDays, Heart, House, ListChecks, Search, Bookmark, ScrollText, PanelLeftClose, RefreshCw } from "lucide-react"
+import { CalendarDays, Heart, House, ListChecks, Search, Bookmark, ScrollText, PanelLeftClose } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { Glassy } from "@/components/glass"
 import { search } from "@/lib/search"
 import { matches } from "@/lib/translit"
 import { createQuoteLinks } from "@/lib/quoteLinks"
 import { type Item, type Route, type BookId, useFavVachs, linkTo, formatRoute, setRouteEncoder, nav, quoteKey, useLists, useRoute, useSaved, readBook, setBook } from "@/lib/store"
 import { type Data, type Section, HOME, TOPICS, TODAY, TODAY_COUNT, todays, FAV, SAVED, VACHS, parts, isPrakaran, vachNo, vachLabel, shortCode, type ByVach, vachItems, titles, total, sortAZ, images, L, isSV, vatoToData } from "@/lib/data"
-import { useUpdateReady } from "@/lib/updateReady"
+import { takeScroll } from "@/lib/updateReady"
 import { TabBar, SideRail, SideLink, HeaderButtons, BookSwitch } from "@/features/nav"
 import { TopicView } from "@/features/topic-view"
 import { FeedbackSheet } from "@/features/quote-card"
@@ -36,7 +34,6 @@ export default function App() {
   useEffect(() => void (document.title = book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : "વચનામૃત અમૃત બિંદુ · Vachanamrut Amrut Bindu"), [book])
   // Saved shows the book you're in; "બધાં" shows both (saved quotes keep their full text, so the other book needn't load)
   const [savedBook, setSavedBook] = useState<BookId | "all">(book)
-  const [updateState, update] = useUpdateReady()
   // Sidebar can fold to an icon rail. First visit: folded on short screens (a phone turned sideways), open otherwise; then your choice is kept.
   const [folded, setFolded] = useState(() => { const v = localStorage.getItem("sideFolded"); return v ? v === "1" : innerHeight < 560 })
   const toggleSide = () => setFolded((f) => (localStorage.setItem("sideFolded", f ? "0" : "1"), !f))
@@ -94,6 +91,12 @@ export default function App() {
   const topics = data ? Object.keys(data) : []
   const current = route.t && (route.t === TODAY || route.t === SAVED || route.t === TOPICS || route.t === VACHS || byVach.has(vachNo(route.t)) || (data && route.t in data)) ? route.t : HOME
   useLayoutEffect(() => void document.querySelector("main")?.scrollTo(0, 0), [current])
+  // an update reloaded the app: back to the same place, once the quotes are there
+  useEffect(() => {
+    if (!data) return
+    const y = takeScroll()
+    if (y) requestAnimationFrame(() => document.querySelector("main")?.scrollTo(0, y))
+  }, [data])
   // "#random" (the app-icon shortcut) opens one random amrut bindu
   useEffect(() => {
     if (!data || !unique.length || location.hash !== "#random") return
@@ -242,21 +245,6 @@ export default function App() {
         )}
       </main>
       <TabBar current={current} />
-      <AnimatePresence>
-        {updateState && (
-          <Glassy pull={false}>
-          <motion.button
-            onClick={update} disabled={updateState === "updating"} aria-live="polite"
-            initial={{ opacity: 0, y: -12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-            className="glass press fixed top-[calc(env(safe-area-inset-top,0px)+0.6rem)] left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-foreground/10 px-4 py-2.5 text-sm font-medium shadow-lg"
-          >
-            <RefreshCw className={cn("size-4 text-saffron", updateState === "updating" && "animate-spin")} />
-            <span className="whitespace-nowrap">{updateState === "updating" ? "અપડેટ થાય છે…" : <>{updateState === "failed" ? "અપડેટ ન થયું" : "નવું અપડેટ આવ્યું"} · <span className="text-saffron">ટૅપ કરો</span></>}</span>
-          </motion.button>
-          </Glassy>
-        )}
-      </AnimatePresence>
     </div>
   )
 }
