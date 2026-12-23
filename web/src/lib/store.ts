@@ -158,14 +158,15 @@ export const toggleInList = (name: string, item: Item) =>
 
 // ── Share ────────────────────────────────────────────────────────────────
 /** What goes with the picture card: a friendly note + the link (the card itself carries the quote). */
-export const shareNote = (topic: string, sv = readBook() === "sv") =>
+export const shareNote = (topic: string, sv = readBook() === "sv", yg = false) =>
+  yg ? `યોગી ગીતા · ${topic} અહીં વાંચો 👉` :
   sv ? `"${topic}" વિષય પર સ્વામીની વાતોની આ વાત મને ગમી. તમે પણ અહીં વાંચી શકો 👉`
     : `"${topic}" વિષય પર વચનામૃતનું આ અમૃત બિંદુ મને ગમ્યું. તમે પણ અહીં વાંચી શકો 👉`
 const enc = encodeURIComponent
-export const shareTargets = (topic: string, url: string, sv?: boolean) => ({
-  WhatsApp: `https://wa.me/?text=${enc(`${shareNote(topic, sv)} ${url}`)}`,
-  Telegram: `https://t.me/share/url?url=${enc(url)}&text=${enc(shareNote(topic, sv))}`,
-  X: `https://x.com/intent/post?text=${enc(shareNote(topic, sv))}&url=${enc(url)}`,
+export const shareTargets = (topic: string, url: string, sv?: boolean, yg = false) => ({
+  WhatsApp: `https://wa.me/?text=${enc(`${shareNote(topic, sv, yg)} ${url}`)}`,
+  Telegram: `https://t.me/share/url?url=${enc(url)}&text=${enc(shareNote(topic, sv, yg))}`,
+  X: `https://x.com/intent/post?text=${enc(shareNote(topic, sv, yg))}&url=${enc(url)}`,
 })
 
 /** Clipboard API only exists on https; plain-http (e.g. testing over Wi-Fi) falls back to the old copy command. */

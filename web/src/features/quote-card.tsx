@@ -11,7 +11,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { NoGlass } from "@/components/glass"
 import { splitAt } from "@/lib/search"
-import { quoteCard, quoteCards } from "@/lib/shareCard"
+import { vatoCards } from "@/lib/vatoShare"
+import { portraitCards } from "@/lib/portraitShare"
+import { quoteCards } from "@/lib/shareCard"
 import { type Item, createList, deleteList, inList, linkTo, isSaved, quoteKey, shareTargets, shareNote, toggleInList, toggleSaved, useLists, useSaved } from "@/lib/store"
 import { guDigits, FAV, vachRoute, refName, titles, vachUrl, isSV } from "@/lib/data"
 
@@ -139,7 +141,7 @@ export function QuoteActions({ item, url, advance }: { item: Item; url: string; 
         </motion.span>
       </Button>
       <ListMenu item={item} />
-      {item.quote.vachno<=-501?<LetterShare n={item.quote.no}/>:<ShareMenu item={item} url={url} onReport={() => setReport(true)} />}
+      {item.quote.vachno<=-501?<LetterShare n={item.quote.no}/>:<ShareMenu key={quoteKey(item.quote)} item={item} url={url} onReport={() => setReport(true)} />}
       <ReadButton key={quoteKey(item.quote)} item={item} advance={advance} />
       <FeedbackSheet open={report} onOpenChange={setReport} item={item} />
       <span className="flex-1" />
@@ -196,28 +198,35 @@ function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; 
   const yg=item.quote.vachno<0, sv = isSV(item.quote.vachno)
   // The link opens the quote's own book, not the one on screen: Saved's "બધાં" and lists mix both books.
   const url = (() => {
+    if (yg) return location.origin + "/yogi-gita?deck=" + item.quote.vach.split("-")[0] + "&n=" + (item.quote.no - 1)
     const u = new URL(viewUrl), p = new URLSearchParams(u.hash.slice(1))
     if (sv) p.set("b", "sv")
     else p.delete("b")
     u.hash = p.toString()
     return u.href
   })()
-  const opts = (type: "image/jpeg" | "image/png" = "image/jpeg") => ({
-    text: item.quote.text, reference: refName(item.quote), title: titles[item.quote.vachno],
-    topic: `${item.topic} › ${item.sub}`, app: yg ? "યોગી ગીતા" : sv ? "સ્વામીની વાતો" : "વચનામૃત અમૃત બિંદુ", site: location.host, type,
-    book: yg ? "યોગી ગીતા" : sv ? "સ્વામીની વાતો" : "વચનામૃત", portrait: yg ? "/yogi-cover.webp" : sv ? "/img/gunatitanand.webp" : "/img/maharaj.webp",
-    // ponytail: Vachanamrut has no cut-out yet (the Maharaj one is from a BAPS painting, needs permission), so its short quotes use the small portrait
-    figure: sv ? "/img/gunatitanand-cut.webp" : undefined,
-    theme: document.documentElement.classList.contains("dark") ? ("dark" as const) : ("light" as const),
-  })
-  const card = (type?: "image/jpeg" | "image/png") => quoteCard(opts(type))
-  const cards = () => quoteCards(opts()) // very long quotes come back as 2–4 parts
+  const vatoImages = (type: string, firstOnly = false) =>
+    vatoCards(item.quote.text, item.topic, item.quote.vach, type, firstOnly)
+  const cards = (type: "image/jpeg" | "image/png" = "image/jpeg") => {
+    if (sv) return vatoImages(type).then(result => result.files)
+    const o = {
+      text: item.quote.text, reference: refName(item.quote), title: titles[item.quote.vachno],
+      topic: `${item.topic} › ${item.sub}`, app: "વચનામૃત અમૃત બિંદુ", site: location.host, type,
+      book: "વચનામૃત", portrait: "/img/maharaj.webp",
+      theme: document.documentElement.classList.contains("dark") ? ("dark" as const) : ("light" as const),
+    }
+    if (!yg) return quoteCards(o)
+    const label = o.reference.replace(/^યોગી ગીતા · /, "").replace(/ ([૦-૯]+)$/, " · $1")
+    const author = item.quote.vach === "4-0" ? "પ્રમુખસ્વામી મહારાજ" : "બ્રહ્મસ્વરૂપ યોગીજી મહારાજ"
+    return portraitCards(o.text, label, author, "/yogi-cover.webp", type)
+  }
   const name = yg ? "yogi-gita-"+item.quote.vach : sv ? `swamini-vato-${item.quote.vachno}` : `vachanamrut-${item.quote.vachno}`
   // Draw the picture as soon as the menu opens: Safari only allows the share sheet right after a tap,
   // so it must be ready by the time WhatsApp/Telegram/X is tapped.
   const ready = useRef<Promise<Blob[]> | null>(null)
   useEffect(() => {
-    if (open && canShareFiles && !ready.current) ready.current = cards()
+    if (!open) ready.current = null
+    else if (canShareFiles && !ready.current) ready.current = cards()
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const download = async () => {
     const all = await (ready.current ??= cards())
@@ -233,18 +242,27 @@ function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; 
     // Browsers only allow copying pictures on https (or localhost); elsewhere save it instead and say why.
     if (!(isSecureContext && "ClipboardItem" in window && navigator.clipboard?.write))
       return void download().then(() => setDone("આ સરનામે કૉપિની મંજૂરી નથી (https જોઈએ) · ચિત્ર ડાઉનલોડ કર્યું"))
-    navigator.clipboard.write([new ClipboardItem({ "image/png": card("image/png") })])
-      .then(() => setDone("ચિત્ર કૉપિ થયું · ⌘V / Ctrl+V થી પેસ્ટ કરો"), () => download())
+    const images = sv ? vatoImages("image/png", true) : cards("image/png").then(files => ({ files, count: files.length }))
+    navigator.clipboard.write([new ClipboardItem({ "image/png": images.then(result => result.files[0]) })])
+      .then(async () => {
+        const { count } = await images
+        setDone(count > 1 ? "પહેલું ચિત્ર કૉપિ થયું. બધાં ચિત્રો માટે ડાઉનલોડ કરો." : "ચિત્ર કૉપિ થયું · ⌘V / Ctrl+V થી પેસ્ટ કરો")
+      }, () => download())
   }
   const sendTo = async (href: string) => {
     if (canShareFiles) {
       // Phones: picture + note go through the share sheet (apps can't be opened with a picture directly).
       // Some apps (WhatsApp on iPhone) drop the text when a picture is attached — keep it on the clipboard too.
-      const note = `${shareNote(item.topic, sv)} ${url}`
+      const note = `${shareNote(item.topic, sv, yg)} ${url}`
       navigator.clipboard?.writeText(note).catch(() => {})
       const all = await (ready.current ??= cards())
       const files = all.map((b, k) => new File([b], all.length > 1 ? `${name}-${k + 1}.jpg` : `${name}.jpg`, { type: "image/jpeg" }))
-      await navigator.share({ files, text: note }).catch(() => {})
+      if (!navigator.canShare?.({ files })) return download()
+      try {
+        await navigator.share({ files, text: note })
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") return download()
+      }
       return setOpen(false)
     }
     copyImage()
@@ -257,8 +275,8 @@ function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; 
         <Share2 className="size-[18px]" />
       </PopoverTrigger>
       <PopoverContent align="start" side="top" initialFocus={false} className="w-60 gap-0 p-1.5">
-        <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">ચિત્ર સાથે મોકલો · Share as picture</p>
-        {Object.entries(shareTargets(item.topic, url, sv)).map(([app, href]) => {
+        <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">ચિત્ર સાથે મોકલો{!yg && " · Share as picture"}</p>
+        {Object.entries(shareTargets(item.topic, url, sv, yg)).map(([app, href]) => {
           const [bg, icon] = brand[app as keyof typeof brand]
           return (
             <button key={app} className={menuRow} onClick={() => sendTo(href)}>
@@ -272,16 +290,16 @@ function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; 
             <Copy className={cn("swap size-3.5", done && "swap-out")} />
             <DrawnCheck on={!!done} className="absolute size-3.5 text-saffron" />
           </span>
-          ચિત્ર કૉપિ કરો · Copy
+          ચિત્ર કૉપિ કરો{!yg && " · Copy"}
         </button>
         <button className={menuRow} onClick={download}>
           <span className="grid size-7 place-items-center rounded-full bg-muted"><ImageIcon className="size-3.5" /></span>
-          ડાઉનલોડ · Download
+          ડાઉનલોડ{!yg && " · Download"}
         </button>
         <div className="my-1 border-t" />
         <button className={menuRow} onClick={() => (setOpen(false), onReport())}>
           <span className="grid size-7 place-items-center rounded-full bg-muted"><MessageSquareWarning className="size-3.5" /></span>
-          ભૂલ જણાવો · Report
+          ભૂલ જણાવો{!yg && " · Report"}
         </button>
         <p aria-live="polite" className={cn("px-2 pt-1 text-xs text-saffron transition-opacity duration-150", !done && "h-0 opacity-0")}>{done}</p>
       </PopoverContent>
