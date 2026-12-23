@@ -238,7 +238,7 @@ export default function App() {
       </aside>
 
       {/* Main */}
-      <main className="min-h-0 flex-1 overflow-y-auto pr-[env(safe-area-inset-right,0px)] pb-[calc(4.1rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+      <main className="min-h-0 flex-1 overflow-y-auto pr-[env(safe-area-inset-right,0px)] pb-[calc(3.6rem+var(--tab-bottom))] md:pb-0">
         {!data ? (
           <LoadingSkeleton />
         ) : current === TOPICS && !searching ? (

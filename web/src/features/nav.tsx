@@ -25,7 +25,7 @@ export function TabBar({ current }: { current: string }) {
   // Liquid glass (⚙): the bar is a pane of glass and the selection travels as a lens.
   if (glass)
     return (
-      <nav data-glass-host="" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] z-40 rounded-[1.6rem] p-1 md:hidden">
+      <nav data-glass-host="" className="fixed inset-x-4 bottom-[var(--tab-bottom)] z-40 rounded-[1.6rem] p-1 md:hidden">
         <GlassPanelLayer clear />
         <div role="tablist" className="relative isolate flex">
         <GlassLens value={active} />
@@ -45,7 +45,7 @@ export function TabBar({ current }: { current: string }) {
     )
   return (
     // Floating "liquid glass" bar: frosted, slightly saturated, with a hairline highlight on top.
-    <nav className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] z-40 flex rounded-[1.6rem] border border-foreground/10 bg-background/60 p-1 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl backdrop-saturate-150 md:hidden">
+    <nav className="fixed inset-x-4 bottom-[var(--tab-bottom)] z-40 flex rounded-[1.6rem] border border-foreground/10 bg-background/60 p-1 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl backdrop-saturate-150 md:hidden">
       {tabs.map(([t, Icon, label]) => {
         const on = t === active
         return (

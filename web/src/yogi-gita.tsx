@@ -25,7 +25,7 @@ export function YogiReader() {
   document.title = title + " · યોગી ગીતા"
   return (
     <div className="flex h-dvh flex-col bg-background md:flex-row">
-      <main className="min-h-0 flex-1 overflow-y-auto pr-[env(safe-area-inset-right,0px)] pb-[calc(4.1rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+      <main className="min-h-0 flex-1 overflow-y-auto pr-[env(safe-area-inset-right,0px)] pb-[calc(3.6rem+var(--tab-bottom))] md:pb-0">
         <TopicView
           title={title}
           sections={[{ name: title, items }]}

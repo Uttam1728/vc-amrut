@@ -53,7 +53,7 @@
 #cards {
   max-width: 600px;
   margin: auto;
-  padding: 0 16px 112px;
+  padding: 0 16px calc(76px + var(--tab-bottom));
   --line: 1px solid var(--border);
   --paper: var(--card);
   --accent: var(--saffron);
@@ -299,6 +299,12 @@
   font-size: 16px;
   color: var(--foreground);
   margin-top: 2px;
+}
+@media (max-height: 820px) {
+  #cards .section-grid .tile {
+    padding-block: 12px;
+    gap: 8px;
+  }
 }
 @media (max-height: 780px) {
   #cards .section-grid .tile {

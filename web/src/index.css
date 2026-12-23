@@ -10,6 +10,19 @@
 /* short screens: a phone turned sideways gets the wide layout, so it needs tighter headers */
 @custom-variant short (@media (max-height: 500px));
 
+/* Keep the floating tabs close to the iPhone home indicator in portrait. */
+:root {
+  --bottom-inset: env(safe-area-inset-bottom, 0px);
+  --tab-bottom: calc(var(--bottom-inset) + 8px);
+}
+@supports (-webkit-touch-callout: none) {
+  @media (orientation: portrait) and (max-width: 767px) {
+    :root {
+      --tab-bottom: min(18px, calc(var(--bottom-inset) + 8px));
+    }
+  }
+}
+
 /* Motion tokens (transitions.dev scale): quick = small feedback & exits, fast = menus & tabs, slow = panels & number rolls */
 :root {
   --duration-quick: 150ms;
