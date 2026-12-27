@@ -31,7 +31,12 @@ const LENS: GlassOptics = { ...LAMP, bendMode: "bezel", bendDepth: 0.55, refract
 /** Our glass for the current theme: `tint` = how much of the tint covers what's behind, `rim` the saffron line. */
 function useSaffron(tint: { light: number; dark: number }, rim: number, extra?: GlassOptics) {
   const dark = useDark()
-  const c = dark ? SAFFRON.dark : SAFFRON.light
+  const edition = document.documentElement.dataset.edition
+  const c = edition === "yg"
+    ? dark ? {tintColor:"#141c25",rim:"#a3d6f9"} : {tintColor:"#f4faff",rim:"#185f84"}
+    : edition === "sv"
+    ? dark ? {tintColor:"#1d1912",rim:"#ffcf7b"} : {tintColor:"#fffcf3",rim:"#89570a"}
+    : dark ? SAFFRON.dark : SAFFRON.light
   const t = dark ? tint.dark : tint.light
   // On a light page the lamp's inner shading and bevel read as grey grime: keep the warm light, drop the shade.
   const shade: GlassOptics = dark ? {} : { inner: 0.15, bevel: 0.5, fresnel: 0.5, reflection: 0.35 }

@@ -119,6 +119,10 @@ try {
   const go = async (h) => { await page.evaluate((x) => (location.hash = x), h); await wait(700) }
   const count = (sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length).length, sel)
   const sheet = () => count("[data-slot=drawer-popup]")
+  const SHEET = "[data-slot=drawer-popup]" // ⚙ settings and Home's "વધુ જુઓ" are bottom sheets
+  const more = async () => { await go("#"); await clickText("વધુ જુઓ", "main"); await wait(800); assert.equal(await sheet(), 1, "“more” sheet didn't open") }
+  const underHeading = (text) => page.evaluate((s, t) => [...document.querySelectorAll(`${s} h3`)].find((h) => h.textContent.includes(t)).nextElementSibling.querySelector("a").click(), SHEET, text)
+  const dot = () => page.$$eval(".daycard button > span.rounded-full", (d) => d.findIndex((x) => x.classList.contains("bg-saffron"))) // active carousel dot, from 0
   const esc = async () => { await page.keyboard.press("Escape"); await wait(500) }
   const type = async (sel, text) => { await page.evaluate((s) => { const i = [...document.querySelectorAll(s)].find((e) => e.getClientRects().length); i.focus(); i.select?.() }, sel); await page.keyboard.type(text); await wait(500) }
   const TOP = "figure:not([aria-hidden=true])" // the deck's top card (the ones under it are aria-hidden)
@@ -164,32 +168,34 @@ try {
   await check("app opens offline: text, Gujarati fonts, all pictures", () => usable("home"))
   await check("today's 5 carousel shows", async () => assert.ok(await has("આજનાં અમૃત બિંદુ")))
   await check("carousel dot 3 → moves to card 3", async () => {
-    await click('button[aria-label="3 / 5"]'); await wait(900)
-    assert.ok(await page.$eval('button[aria-label="3 / 5"]', (b) => b.className.includes("w-5")), "dot 3 not active")
+    await click('.daycard button[aria-label="૩"]'); await wait(900)
+    assert.equal(await dot(), 2, "dot 3 not active")
   })
   await check("“add to home screen” hint closes and stays closed", async () => {
+    await more()
     assert.ok(await has("એપ તરીકે ઉમેરો"), "hint not shown on iPhone")
     await click('[aria-label="બંધ કરો · Close"]'); await wait(300)
     assert.ok(!(await has("એપ તરીકે ઉમેરો")))
     assert.equal(await page.evaluate(() => localStorage.getItem("installHint")), "1")
+    await esc()
   })
   // ☀ opens a small menu: theme (and the Liquid glass switch). Flip the theme there, then flip it back.
   const flipTheme = async (trigger) => {
     const before = await dark()
     await click(trigger); await wait(500)
-    await clickText(before ? "લાઇટ" : "ડાર્ક", "[data-slot=popover-content]"); await wait(600)
+    await clickText(before ? "લાઇટ" : "ડાર્ક", SHEET); await wait(600)
     assert.notEqual(await dark(), before, "theme didn't change")
-    await clickText(before ? "ડાર્ક" : "લાઇટ", "[data-slot=popover-content]"); await wait(600)
+    await clickText(before ? "ડાર્ક" : "લાઇટ", SHEET); await wait(600)
     assert.equal(await dark(), before, "theme didn't change back")
     await esc()
   }
   await check("☀ menu switches light ↔ dark", () => flipTheme('main header [aria-label="સેટિંગ્સ · Settings"]'))
   await check("☀ menu: Liquid glass switch turns on and off", async () => {
     await click('main header [aria-label="સેટિંગ્સ · Settings"]'); await wait(500)
-    const state = () => page.$eval('[data-slot=popover-content] [role=switch]', (s) => s.getAttribute("aria-checked"))
+    const state = () => page.$eval(`${SHEET} [role=switch]:not([aria-label])`, (s) => s.getAttribute("aria-checked"))
     const a = await state()
-    await click('[data-slot=popover-content] [role=switch]'); await wait(800); assert.notEqual(await state(), a, "switch didn't move")
-    await click('[data-slot=popover-content] [role=switch]'); await wait(800); assert.equal(await state(), a, "switch didn't move back")
+    await click(`${SHEET} [role=switch]:not([aria-label])`); await wait(800); assert.notEqual(await state(), a, "switch didn't move")
+    await click(`${SHEET} [role=switch]:not([aria-label])`); await wait(800); assert.equal(await state(), a, "switch didn't move back")
     await esc()
   })
   await check("search (Gujarati) shows matching quotes", async () => {
@@ -223,40 +229,33 @@ try {
     await click('[aria-roledescription="carousel"] a:not([tabindex="-1"])'); await wait(900)
     assert.match(await hash(), /today|આજ/i); assert.ok(await count(TOP) > 0, "no deck")
   })
-  await check("“what should I read today?” opens a random quote", async () => {
-    await go("#"); await clickText("આજે શું વાંચું?"); await wait(900)
-    assert.ok(await count(TOP) > 0, "no quote opened")
-  })
   await check("“continue reading” opens where you left off", async () => {
     await go("#"); await clickText("આગળ વાંચો"); await wait(900)
     assert.ok(await count(TOP) > 0)
   })
-  await check("“saved” shortcut opens Saved", async () => {
-    await go("#"); await click('main a[href*="saved"]'); await wait(700)
-    assert.match(await hash(), /saved/)
-  })
   await check("a suggested topic tile opens that topic", async () => {
-    await go("#"); await page.evaluate(() => [...document.querySelectorAll("main h3")].find((h) => h.textContent.includes("વિષયો")).nextElementSibling.querySelector("a").click()); await wait(900)
+    await more(); await underHeading("વિષયો"); await wait(900)
     assert.ok(await count(TOP) > 0)
   })
-  await check("“explore all topics” opens Topics", async () => {
-    await go("#"); await clickText("Explore more"); await wait(700)
+  await check("“all topics” opens Topics", async () => {
+    await more(); await clickText("વિષયો જુઓ", SHEET); await wait(700)
     assert.match(await hash(), /topics/)
   })
   await check("a suggested Vachanamrut tile opens it", async () => {
-    await go("#"); await page.evaluate(() => [...document.querySelectorAll("main h3")].find((h) => h.textContent.includes("વચનામૃત")).nextElementSibling.querySelector("a").click()); await wait(900)
+    await more(); await underHeading("વચનામૃત"); await wait(900)
     assert.ok(await count(TOP) > 0)
   })
   await check("“all Vachanamrut” opens the list", async () => {
-    await go("#"); await clickText("વચનામૃત જુઓ"); await wait(700)
+    await more(); await clickText("વચનામૃત જુઓ", SHEET); await wait(700)
     assert.match(await hash(), /vachanamrut/)
   })
   await check("About → “start reading” opens Topics", async () => {
-    await go("#"); await page.evaluate(() => [...document.querySelectorAll("main section a")].find((a) => a.textContent.includes("વાંચવાનું શરૂ કરો")).click()); await wait(700)
+    await more(); await clickText("વાંચવાનું શરૂ કરો", SHEET); await wait(700)
     assert.match(await hash(), /topics/)
   })
   await check("“send the app to friends” copies the link", async () => {
-    await go("#"); await clickText("મિત્રોને એપ મોકલો"); await waitText("લિંક કૉપિ થઈ", 3000)
+    await more(); await clickText("મિત્રોને એપ મોકલો", SHEET); await waitText("લિંક કૉપિ થઈ", 3000)
+    await esc()
   })
 
   console.log("\nPhone · Topics page (offline)")
@@ -406,13 +405,13 @@ try {
     await click('[aria-label="નાના અક્ષર · Smaller"]'); await wait(200); assert.equal(await textSize(), a, "A−")
   })
   await check("⚙ settings: light / dark theme", async () => {
-    await clickText("લાઇટ", "[data-slot=popover-content]"); await wait(600); assert.equal(await dark(), false)
-    await clickText("ડાર્ક", "[data-slot=popover-content]"); await wait(600); assert.equal(await dark(), true)
+    await clickText("લાઇટ", SHEET); await wait(600); assert.equal(await dark(), false)
+    await clickText("ડાર્ક", SHEET); await wait(600); assert.equal(await dark(), true)
     await esc()
   })
   await check("⚙ daily reminder: iPhone in Safari is told to add to Home Screen first", async () => {
     await click('[aria-label="સેટિંગ્સ · Settings"]'); await wait(500)
-    const text = await page.$eval("[data-slot=popover-content]", (p) => p.textContent)
+    const text = await page.$eval(SHEET, (p) => p.textContent)
     await esc()
     assert.ok(text.includes("રોજ સવારે રિમાઇન્ડર") && text.includes("Add to Home Screen"), "reminder note missing")
   })
@@ -472,9 +471,8 @@ try {
   await page.goto(BASE, { waitUntil: "load" })
   await check("app opens offline on a computer", () => usable("desktop home"))
   await check("carousel ‹ › arrows", async () => {
-    const at = () => page.$$eval('button[aria-label$=" / 5"]', (d) => d.findIndex((b) => b.className.includes("w-5")))
-    const a = await at(); await click('[aria-label="આગલું"]'); await wait(900)
-    assert.notEqual(await at(), a, "›"); await click('[aria-label="પાછલું"]'); await wait(900); assert.equal(await at(), a, "‹")
+    const a = await dot(); await click('.daycard [aria-label="આગલું"]'); await wait(900)
+    assert.notEqual(await dot(), a, "›"); await click('.daycard [aria-label="પાછલું"]'); await wait(900); assert.equal(await dot(), a, "‹")
   })
   await check("sidebar search filters topics", async () => {
     await type("aside input", "સેવા"); assert.ok(await count("aside nav a") >= 1)
@@ -532,10 +530,11 @@ try {
   })
   await check("app name goes Home", async () => { await click('aside a[aria-label="હોમ · Home"]'); await wait(700); assert.match(await hash(), /^#?$/) })
   await check("daily reminder card: “Turn on” with no internet says so, nothing breaks", async () => {
-    await clickText("ચાલુ કરો · Turn on"); await wait(800)
-    assert.match(await page.$eval("main [aria-live]", (n) => n.textContent), /ઇન્ટરનેટ/)
+    await more(); await clickText("ચાલુ કરો · Turn on", SHEET); await wait(800)
+    assert.match(await page.$eval(`${SHEET} p[aria-live]`, (n) => n.textContent), /ઇન્ટરનેટ/)
     await click('[aria-label="પછી · Not now"]'); await wait(300)
     assert.ok(!(await has("ચાલુ કરો · Turn on")), "card didn't close")
+    await esc()
   })
   await check("⚙ daily reminder switch is there and off", async () => {
     await click('aside [aria-label="સેટિંગ્સ · Settings"]'); await wait(500)

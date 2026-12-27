@@ -1,7 +1,7 @@
 # વચનામૃત અમૃત બિંદુ · Vachanamrut Amrut Bindu
 
 Quotes from the Vachanamrut, by topic, as swipeable cards — for students.
-Live: **https://vachanamrut-amrutbindu.pages.dev**
+Live: **https://amrutbindu.pages.dev**
 
 - 65 topics · 862 subtopics · 1,635 amrut bindu, each linked to its Vachanamrut
 - Browse by topic or by Vachanamrut (all 273, by section); swipe cards on phone, list + sidebar on desktop

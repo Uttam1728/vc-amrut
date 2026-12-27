@@ -4,17 +4,18 @@ import { yogiPortrait } from "./portraitShare"
 import { guDigits } from "./vato"
 
 const width = 1080
-const bodyWidth = 907
-const lineHeight = 104.625
+const margin = 60
+const bodyWidth = width - 2 * margin
+const maxLines = 15
 const serif = '"Noto Serif Gujarati Variable", serif'
 const sans = '"Noto Sans Gujarati Variable", sans-serif'
-const body = `550 67.5px ${serif}`
+const bodyFont = (size: number) => `550 ${size}px ${serif}`
 const title = `700 77px ${serif}`
 const gold = "#ffbd6c"
 
 export async function shareMeasure() {
   await Promise.all(
-    [body, title, `500 47px ${sans}`, `600 43px ${sans}`].map((font) => document.fonts.load(font, "સ્વામીની વાતો ૧")),
+    [bodyFont(60), bodyFont(67.5), title, `500 47px ${sans}`, `600 43px ${sans}`].map((font) => document.fonts.load(font, "સ્વામીની વાતો ૧")),
   )
   return document.createElement("canvas").getContext("2d")!
 }
@@ -37,43 +38,22 @@ export function shareLayout(ctx: CanvasRenderingContext2D, { quote }: Item) {
   const text = quote.text
   ctx.font = `400 40px ${sans}`
   const caption = wrap(ctx, titles[quote.vachno] ?? "", bodyWidth)
-  const capacity = Math.max(1, 10 - Math.ceil((caption.length * 54) / lineHeight))
-  function layout(lines: string[]) {
+  const size = quote.vachno < 0 ? 67.5 : 60
+  const body = bodyFont(size)
+  const lineHeight = size * 1.55
+  ctx.font = body
+  // Wrap once before pagination. Give the extra lines to the first parts.
+  const wrapped = wrap(ctx, text, bodyWidth)
+  const count = Math.max(1, Math.ceil(wrapped.length / maxLines))
+  const base = Math.floor(wrapped.length / count)
+  const extra = wrapped.length % count
+  return Array.from({ length: count }, (_, i) => {
+    const start = i * base + Math.min(i, extra)
+    const lines = wrapped.slice(start, start + base + Number(i < extra))
     const referenceY = 713 + (lines.length - 1) * lineHeight + 105
     const brandY = referenceY + caption.length * 54 + 84
-    return { lines, referenceY, brandY, caption, height: Math.ceil(brandY + 70) }
-  }
-  ctx.font = body
-  const words = text.trim().split(/\s+/)
-  const pages = []
-  let page: string[] = []
-  let line = ""
-  for (const word of words) {
-    const next = line ? line + " " + word : word
-    if (!line || ctx.measureText(next).width <= bodyWidth) {
-      line = next
-      continue
-    }
-    if (page.length < capacity - 1) {
-      page.push(line)
-      line = word
-      continue
-    }
-    // Fill the last line, moving any words after its last punctuation to the next page.
-    const cut = /[.!?।…,:;]["”’']?$/u.test(line) ? null : line.match(/^(.+[.!?।…,:;]["”’']?)\s+(.+)$/u)
-    page.push(cut ? cut[1] : line)
-    pages.push(layout(page))
-    page = []
-    line = word
-    if (cut) {
-      const carry = cut[2] + " " + word
-      if (ctx.measureText(carry).width <= bodyWidth) line = carry
-      else page.push(cut[2])
-    }
-  }
-  if (line) page.push(line)
-  pages.push(layout(page))
-  return pages
+    return { lines, body, lineHeight, referenceY, brandY, caption, height: Math.ceil(brandY + 70) }
+  })
 }
 
 export function shareTopic(ctx: CanvasRenderingContext2D, topic: string) {
@@ -129,7 +109,7 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
   // Reuse one full-size canvas, even for the longest quotes.
   const canvas = Object.assign(document.createElement("canvas"), { width })
   const c = canvas.getContext("2d")!
-  for (const [i, { height, lines, referenceY, brandY, caption }] of pages.entries()) {
+  for (const [i, { height, lines, body, lineHeight, referenceY, brandY, caption }] of pages.entries()) {
     canvas.height = height
     if (yg) {
       c.fillStyle = "#101d2c"
@@ -187,23 +167,24 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
     c.textAlign = "left"
     c.fillStyle = "#fff4e5"
     c.font = body
-    lines.forEach((s, k) => c.fillText(s, 86, 713 + k * lineHeight, bodyWidth))
+    // maxWidth fits an exceptional unbroken word without splitting Gujarati clusters.
+    lines.forEach((s, k) => c.fillText(s, margin, 713 + k * lineHeight, bodyWidth))
     c.fillStyle = gold
     c.font = `600 46px ${sans}`
-    c.fillText(reference, 86, referenceY, pages.length > 1 ? 610 : 907)
+    c.fillText(reference, margin, referenceY, pages.length > 1 ? 610 : bodyWidth)
     c.fillStyle = "#ffe8c6"
     c.font = `500 43px ${sans}`
     c.textAlign = "right"
-    if (pages.length > 1) c.fillText(`ભાગ ${guDigits(i + 1)} / ${guDigits(pages.length)}`, 994, referenceY, 280)
-    else if (sv) c.fillText("ગુણાતીતાનંદ સ્વામી", 994, referenceY, 450)
+    if (pages.length > 1) c.fillText(`ભાગ ${guDigits(i + 1)} / ${guDigits(pages.length)}`, width - margin, referenceY, 280)
+    else if (sv) c.fillText("ગુણાતીતાનંદ સ્વામી", width - margin, referenceY, 450)
     c.textAlign = "left"
     c.font = `400 40px ${sans}`
-    caption.forEach((s, k) => c.fillText(s, 86, referenceY + 58 + k * 54, bodyWidth))
+    caption.forEach((s, k) => c.fillText(s, margin, referenceY + 58 + k * 54, bodyWidth))
     c.beginPath()
-    c.moveTo(86, brandY - 12)
+    c.moveTo(margin, brandY - 12)
     c.lineTo(456, brandY - 12)
     c.moveTo(624, brandY - 12)
-    c.lineTo(994, brandY - 12)
+    c.lineTo(width - margin, brandY - 12)
     c.stroke()
     c.textAlign = "center"
     c.fillStyle = yg ? "#d5c9b7" : "#d9b894"

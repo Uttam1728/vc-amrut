@@ -1,5 +1,5 @@
 # Cloudflare Pages config (static site in dist/ + the feedback function in functions/).
-name = "vachanamrut-amrutbindu"
+name = "amrutbindu"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
 

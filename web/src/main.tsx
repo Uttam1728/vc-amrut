@@ -1,3 +1,4 @@
+import { moving, Transfer } from "./Transfer"
 import { YogiReader } from "./yogi-gita"
 import { YogiGita } from "./features/yogi"
 import { StrictMode } from "react"
@@ -7,6 +8,7 @@ import "./index.css"
 import App from "./App.tsx"
 import { boot } from "./library"
 import "./yogi-gita.css"
+import "./reading.css"
 import { useState, useEffect } from "react"
 import { keepUpdated } from "./lib/updateReady"
 
@@ -15,7 +17,8 @@ const yg = location.pathname === "/yogi-gita"
 const deck = yg && params.has("deck")
 const chapter = yg && params.has("section")
 const phone = ["localhost", "127.0.0.1"].includes(location.hostname) && params.has("phone")
-if (!deck && !chapter && !phone) boot()
+if (!moving && !deck && !chapter && !phone) boot()
+if (yg) document.documentElement.dataset.edition="yg"
 if (yg) document.documentElement.classList.add("prayer-deck")
 document.addEventListener("click", (e) => {
   const a = (e.target as Element).closest("a")
@@ -68,7 +71,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {/* every Motion animation follows the phone's "reduce motion" setting */}
     <MotionConfig reducedMotion="user">
-      <Root />
+      {moving ? <Transfer /> : <Root />}
     </MotionConfig>
   </StrictMode>,
 )

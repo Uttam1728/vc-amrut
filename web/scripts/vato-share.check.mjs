@@ -47,18 +47,14 @@ try {
     assert.ok(images.length)
     for (const [i, img] of images.entries()) {
       assert.equal(img.width, 1080)
-      assert.ok(img.height <= 1920)
+      assert.ok(img.height >= 972 && img.height <= 972 + 14 * 93)
+      assert.equal((img.height - 972) % 93, 0)
       assert.equal(img.name, "swamini-vato-" + quote.vachno + (images.length > 1 ? "-" + (i + 1) : "") + ".jpg")
     }
-    if (vat === longest) assert.ok(images.length > 10)
-    else if (vat.no === 5) {
-      assert.equal(images.length, 2)
-      assert.ok(images[1].height < images[0].height)
-    } else
-      assert.deepEqual(
-        images.map((i) => i.height),
-        [{ 101: 1182, 29: 1496, 4: 1809 }[vat.no]],
-      )
+    const heights = images.map(img => img.height)
+    assert.ok(Math.max(...heights) - Math.min(...heights) <= 93)
+    if (vat === longest) assert.ok(images.length > 1)
+    else assert.equal(images.length, 1)
     if (process.env.EXPORT_DIR) {
       for (const [i, img] of images.entries()) {
         const data = await page.evaluate(

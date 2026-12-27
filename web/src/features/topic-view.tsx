@@ -36,7 +36,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
   const [vachFull, , vachTitle] = vno ? vachLabel(vno) : ["", "", ""]
   const heading = chapter ? sections[0].name : title === TODAY ? L().today : title === SAVED ? "સાચવેલાં" : vno ? `${L().name} ${vachFull}` : title
   const meta =
-    title === TODAY ? new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long", year: "numeric" })
+    title === TODAY ? new Date().toLocaleDateString("gu-IN-u-nu-gujr", { day: "numeric", month: "long", year: "numeric" })
     : vno ? (chapter ? `${allCount} ${L().unit}` : `${vachTitle} · ${sections.length} વિષય · ${allCount} ${L().unit}`)
     : `${sections.length} ${L().sub} · ${sectionCount(sections)} ${L().unit}`
   const subLabel = title === SAVED ? "યાદી" : vno ? "વિષય" : L().sub
@@ -90,7 +90,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
         <div className="flex min-w-0 items-center">{back}
         {title === TODAY ? (
           <p className="truncate text-base font-semibold tracking-tight">
-            {L().today} <span className="font-normal text-muted-foreground">· {new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long" })}</span>
+            {L().today} <span className="font-normal text-muted-foreground">· {new Date().toLocaleDateString("gu-IN-u-nu-gujr", { day: "numeric", month: "long" })}</span>
           </p>
         ) : vno ? (
           <div className="flex min-w-0 items-center"><p className="min-w-0 truncate text-base font-semibold tracking-tight">
@@ -266,7 +266,7 @@ function PdfButton({ onExport, labelled }: { onExport: () => Promise<void | File
 function SavedFilter({ value: [on, set] }: { value: [BookId | "all", (b: BookId | "all") => void] }) {
   const opts = [["all", "બધાં"], ["vach", "વચનામૃત"], ["sv", "સ્વામીની વાતો"]] as const
   return (
-    <div role="radiogroup" aria-label="ગ્રંથ · Book" className="flex rounded-full bg-muted p-0.5 text-sm">
+    <div role="radiogroup" aria-label="ગ્રંથ · Book" className="saved-filter flex rounded-full bg-muted p-1 text-sm">
       {opts.map(([b, label]) => (
         <button key={b} role="radio" aria-checked={on === b} onClick={() => (set(b), nav({ t: SAVED }, true))}
           className={cn("press flex-1 rounded-full px-3 py-1.5 whitespace-nowrap transition-colors duration-150",
@@ -279,7 +279,7 @@ function SavedFilter({ value: [on, set] }: { value: [BookId | "all", (b: BookId 
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="m-4 rounded-2xl border border-dashed p-6 text-sm leading-relaxed text-muted-foreground md:m-0">{children}</p>
+  return <p className="empty-reading m-4 rounded-3xl border p-6 text-sm leading-relaxed text-muted-foreground md:m-0">{children}</p>
 }
 
 function DesktopList({ sections, shown, target, single, label }: {

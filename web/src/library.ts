@@ -110,6 +110,7 @@ export async function selectBook(book: Book, home = true) {
     const [model] = await Promise.all([load(book), warmCover(book)])
     if (id !== request) return
     if (home) history.replaceState(null, "", book === "yg" ? "/yogi-gita" : "/")
+    document.documentElement.dataset.edition = book
     current = model
     setRouteEncoder(model.links.shorten)
     if (book !== "yg") setBook(book)

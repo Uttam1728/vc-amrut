@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { motion } from "motion/react"
-import { Heart, Search } from "lucide-react"
+import { Heart, Search, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { GlassLens } from "@/components/liquid-glass/glass-lens"
 import { GlassTile } from "@/components/glass"
 import { matches } from "@/lib/translit"
 import { toggleFavVach, useFavVachs, linkTo, useGlass, readBook } from "@/lib/store"
-import { type Data, SAVED_VACHS, parts, asciiDigits, prakaranRoute, vachLabel, shortCode, lastVach, type ByVach, vachCount, titles, total, images, L, SV_OTHER } from "@/lib/data"
+import { guDigits, type Data, SAVED_VACHS, parts, asciiDigits, prakaranRoute, vachLabel, shortCode, lastVach, type ByVach, vachCount, titles, total, images, L, SV_OTHER } from "@/lib/data"
 import {ReaderBack} from "./reader-back"
 import { HeaderButtons } from "@/features/nav"
 import { SearchInput } from "@/features/home"
@@ -54,15 +54,15 @@ export function TopicsPage({ data }: { data: Data }) {
   return (
     <GroupedPage
       heading="બધા વિષયો"
-      placeholder="વિષય શોધો… / English"
+      placeholder="વિષય શોધો…"
       groups={(query) => [...GROUPS, ...(others.length ? [[readBook() === "sv" ? "અક્ષરામૃતમ્ · પ્રકરણ ૮–૧૫" : "અન્ય", others] as [string, string[]]] : [])]
         .map(([name, ts]) => [name, ts.filter((t) => t in data && (!query || matches(t, query)))] as const)}
       tile={(t) => (
         <GlassTile key={t}>
         <a href={linkTo({ t })} className={TILE}>
-          <span className="text-sm leading-snug font-medium">{t}</span>
-          <span className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-            {data[t].length} {L().sub}<br />{total(data[t])} {L().unit}
+          <span className="flex justify-between gap-1 text-base leading-snug font-semibold">{t}<ChevronRight className="shrink-0 text-saffron" size={16}/></span>
+          <span className="topic-count text-xs leading-relaxed text-muted-foreground tabular-nums">
+            {guDigits(data[t].length)} {L().sub} · {guDigits(total(data[t]))} {L().unit}
           </span>
         </a>
         </GlassTile>
@@ -114,14 +114,21 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
               <span className="text-xs font-normal text-muted-foreground tabular-nums">{ns.length}</span>
             </h2>
           )
+        const portrait = sv && g % 2 === 1
         const img = g % 2 ? images().sabha : images().manuscript
         const bindus = ns.reduce((sum, n) => sum + vachCount(byVach, n), 0)
         return (
           <div className="relative mb-2 h-28 overflow-hidden rounded-2xl border md:h-36">
-            {/* the two paintings, cropped differently per section so neighbours don't repeat */}
+            {portrait ? (
+              <div className="absolute inset-0 bg-saffron-soft">
+                <img src={img.src} alt="" className="absolute right-0 h-full w-auto"
+                  style={{ maskImage: "linear-gradient(to right, transparent, black 30%)" }} />
+              </div>
+            ) : <>
             <img src={img.src} alt="" loading="lazy" className="absolute inset-0 size-full object-cover"
               style={{ objectPosition: `${[50, 20, 80, 35, 65][Math.floor(g / 2) % 5]}% ${[40, 25, 60, 30, 50][g % 5]}%` }} />
             <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/10" />
+            </>}
             <div className="absolute inset-x-4 bottom-3">
               <h2 className="font-serif text-xl leading-tight font-semibold tracking-tight md:text-2xl">{name}</h2>
               <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{sv ? `${ns.length} વાતો` : `${ns.length} વચનામૃત · ${bindus} અમૃત બિંદુ`}</p>
@@ -140,11 +147,11 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
             <span className={cn("w-[3.75rem] shrink-0 text-sm leading-snug font-medium whitespace-nowrap tabular-nums", c ? "text-saffron" : "text-muted-foreground")}>
               {shortCode(full)}
             </span>
-            <span className="block min-w-0 flex-1 truncate text-sm leading-snug">{title}</span>
+            <span className="line-clamp-2 min-w-0 flex-1 text-[15px] leading-relaxed">{title}</span>
             {!sv && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{c || "—"}</span>}
           </>
         )
-        const row = "flex min-h-14 items-center border-b border-foreground/[0.06]"
+        const row = "chapter-row flex min-h-14 items-center border-b border-foreground/[0.06]"
         return c ? (
           <div key={item} id={item > 0 ? `v${n}` : undefined} className={row}>
             <a href={linkTo({ t: prakaranRoute(n) })}
@@ -162,7 +169,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
   )
 }
 
-const TILE = "press flex min-h-24 flex-col justify-between gap-2 rounded-2xl border bg-card p-3.5 transition-colors duration-150 hover:border-saffron/50 hover:bg-saffron-soft"
+const TILE = "subject-tile press flex min-h-24 flex-col justify-between gap-2 rounded-2xl border bg-card p-3.5 transition-colors duration-150 hover:border-saffron/50 hover:bg-saffron-soft"
 
 /**
  * Grouped tiles under a sliding tab bar (idea: transitions.dev "Tabs sliding") — used by the Topics and Vachanamrut tabs.
@@ -214,10 +221,10 @@ function GroupedPage<T>({ heading, placeholder, groups: makeGroups, tile, banner
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-10 md:px-10 md:pb-12">
+    <div className="library-view mx-auto max-w-5xl px-4 pb-10 md:px-10 md:pb-12">
       <div className="glow-header sticky top-0 z-10 -mx-4 px-4 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-2 md:-mx-10 md:px-10 md:pt-8">
         <div className="flex min-h-12 items-center justify-between">
-          <div className="flex min-w-0 items-center"><ReaderBack/><h1 className="text-base font-semibold tracking-tight md:font-serif md:text-3xl">{heading}</h1></div>
+          <div className="flex min-w-0 items-center"><ReaderBack/><h1 className="font-serif text-xl font-semibold tracking-tight md:font-serif md:text-3xl">{heading}</h1></div>
           <div className="md:hidden"><HeaderButtons themeOnly /></div>
         </div>
         <div className="relative isolate mt-1 md:mt-4 md:max-w-md">
@@ -245,7 +252,7 @@ function GroupedPage<T>({ heading, placeholder, groups: makeGroups, tile, banner
         <section key={name} id={`g${g}`} data-g={g} className="scroll-mt-48 pt-5">
           {banner ? banner(name, ts, g) : (
             <h2 className="mb-3 flex items-baseline gap-2 text-sm font-semibold">
-              {name} <span className="text-xs font-normal text-muted-foreground tabular-nums">{ts.length}</span>
+              {name} <span className="text-xs font-normal text-muted-foreground tabular-nums">{guDigits(ts.length)}</span>
             </h2>
           )}
           <div className={list ? "grid grid-cols-1 md:grid-cols-2 md:gap-x-8" : "grid grid-cols-2 gap-2 md:grid-cols-3"}>{ts.map(tile)}</div>

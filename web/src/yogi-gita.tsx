@@ -5,7 +5,7 @@ import { TOPICS, TODAY, SAVED, guDigits, refName } from "./lib/data"
 import { names, sections, dailyItems, ygItems, ygLink } from "./library"
 import { quoteKey, useSaved } from "./lib/store"
 import {
-  ArrowLeft,
+  ChevronLeft,
   ChevronRight,
   History,
   Sunrise,
@@ -45,20 +45,20 @@ export function YogiIndex({ saved }: { saved: boolean }) {
   const last = ygItems.find((it) => it.quote.vach === localStorage.ygLast)
   const back = (
     <a href="/yogi-gita" aria-label="પાછા જાઓ">
-      <ArrowLeft /> યોગી ગીતા
+      <ChevronLeft />{saved && "યોગી ગીતા"}
     </a>
   )
   return (
     <div id="cards">
-      <div className="absolute top-3 right-3 z-20 rounded-full bg-background/60">
+      {saved && <div className="absolute top-3 right-3 z-20 rounded-full bg-background/60">
         <HeaderButtons onImage />
-      </div>
+      </div>}
       {saved ? (
         <>
           <div className="flex py-5">{back}</div>
-          <h2 className="head">સાચવેલાં</h2>
+          <h2 className="head">સાચવેલાં · {guDigits(favorites.length)}</h2>
           {favorites.length === 0 ? (
-            <p>હજી કોઈ કાર્ડ સાચવ્યું નથી.</p>
+            <p className="empty-reading rounded-3xl border p-6">હજી કોઈ કાર્ડ સાચવ્યું નથી. કાર્ડ પર બે વાર ટૅપ કરીને તેને અહીં સાચવો.</p>
           ) : (
             favorites.map((it) => (
               <a key={quoteKey(it.quote)} className="list" href={ygLink(it)}>
@@ -70,11 +70,13 @@ export function YogiIndex({ saved }: { saved: boolean }) {
         </>
       ) : (
         <>
-          <header className="sections-banner">
-            {back}
-            <h1>વિભાગો</h1>
-            <p>૬ વિભાગ · ૧૨૩ કાર્ડ</p>
+          <header className="glow-header section-nav">
+            {back}<h1>વિભાગો</h1><HeaderButtons themeOnly />
           </header>
+          <div className="sections-banner">
+            <strong>યોગી ગીતા</strong>
+            <p>{guDigits(names.length)} વિભાગ · {guDigits(ygItems.length)} કાર્ડ</p>
+          </div>
           {last && (
             <a className="resume" href={ygLink(last)}>
               <History />

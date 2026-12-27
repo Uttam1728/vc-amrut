@@ -6,7 +6,7 @@ import { PLACES, vachName } from "@/lib/vach"
 
 // ── The book being read (Vachanamrut or Swamini Vato). App remounts on a switch, so reading it while rendering is enough. ──
 export const isSV = (vachno: number) => vachno > SV_BASE
-const VACH_WORDS = { prev: "પાછલું અમૃત બિંદુ", next: "આગલું અમૃત બિંદુ", list: "બધાં અમૃત બિંદુઓની યાદી", one: "અમૃત બિંદુ", unit: "અમૃત બિંદુ", today: "આજનાં અમૃત બિંદુ", name: "વચનામૃત", app: "વચનામૃત અમૃત બિંદુ", en: "Vachanamrut", tab: "વચનામૃત", pages: "વચનામૃત", sub: "પેટા વિષય" }
+const VACH_WORDS = { prev: "પાછલું અમૃત બિંદુ", next: "આગલું અમૃત બિંદુ", list: "બધાં અમૃત બિંદુઓની યાદી", one: "અમૃત બિંદુ", unit: "અમૃત બિંદુ", today: "આજનાં અમૃત બિંદુ", name: "વચનામૃત", app: "અમૃત બિંદુ", en: "Vachanamrut", tab: "વચનામૃત", pages: "વચનામૃત", sub: "પેટા વિષય" }
 const SV_WORDS = { prev: "પાછલી વાત", next: "આગલી વાત", list: "બધી વાતોની યાદી", one: "વાત", unit: "વાતો", today: "આજની વાતો", name: "સ્વામીની વાતો", app: "સ્વામીની વાતો", en: "Swamini Vato", tab: "પ્રકરણ", pages: "વાતો", sub: "પ્રકરણ" }
 /** Words that change with the book: one quote / a count of them ("અમૃત બિંદુ" / "વાત", "વાતો"), Today, its name, the app's name, the third tab, what its pages and subtopics are called. */
 export const L = () => location.pathname==="/yogi-gita" ? {...SV_WORDS, today:"આજની પ્રેરણા",tab:"આજની પ્રેરણા", name:"યોગી ગીતા",app:"યોગી ગીતા",en:"Yogi Gita",one:"કાર્ડ",unit:"કાર્ડ",list:"બધાં કાર્ડની યાદી",prev:"પાછલું કાર્ડ",next:"આગલું કાર્ડ"} : (readBook() === "sv" ? SV_WORDS : VACH_WORDS)

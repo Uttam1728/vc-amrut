@@ -1,7 +1,7 @@
 import { motion } from "motion/react"
 import { Settings2, BookOpen, CalendarDays, House, Minus, Moon, Plus, Search, Bookmark, ScrollText, Sun, PanelLeftOpen } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer"
 import { cn } from "@/lib/utils"
 import { GlassLens } from "@/components/liquid-glass/glass-lens"
 import { GlassPanelLayer } from "@/components/glass"
@@ -121,13 +121,15 @@ export function HeaderButtons({ themeOnly, onImage }: { themeOnly?: boolean; onI
   const size = useTextSize()
   // ponytail: while trying liquid glass, theme-only pages open the menu too (so the glass switch is everywhere).
   return (
-    <Popover>
-      <PopoverTrigger render={<Button variant="ghost" size="icon" glass={onImage ? "strong" : undefined} className="press size-11 rounded-full text-muted-foreground md:size-9" aria-label="સેટિંગ્સ · Settings" data-tip="અક્ષર · થીમ" />}>
-        {themeOnly ? (dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />) : <Settings2 className="size-[18px]" />}
-      </PopoverTrigger>
-      <PopoverContent align="end" initialFocus={false} className="w-auto gap-3 p-3">
-        {!themeOnly && <div>
-          <p className="mb-1.5 px-0.5 text-xs text-muted-foreground">અક્ષરનું કદ{location.pathname!=="/yogi-gita" && " · Text size"}</p>
+    <Drawer showSwipeHandle>
+      <DrawerTrigger render={<Button variant="ghost" size="icon" glass={onImage ? "strong" : undefined} className="press size-11 rounded-full text-muted-foreground md:size-9" aria-label="સેટિંગ્સ · Settings" data-tip="અક્ષર · થીમ" />}>
+        <Settings2 className="size-[18px]" />
+      </DrawerTrigger>
+      <DrawerContent className="mx-auto max-w-md">
+        <DrawerHeader><DrawerTitle>સેટિંગ્સ</DrawerTitle></DrawerHeader>
+        <div className="settings-body overflow-y-auto px-5 pb-6 space-y-4">
+        {(!themeOnly || !!onImage) && <div>
+          <p className="mb-1.5 px-0.5 text-xs text-muted-foreground">અક્ષરનું કદ</p>
           <div className="flex items-center gap-2">
             <Button variant="outline" className="press h-11 w-14 gap-0.5" disabled={size === 0} onClick={() => setTextSize(size - 1)} aria-label="નાના અક્ષર · Smaller">
               <span className="text-sm">A</span><Minus className="size-3.5" />
@@ -143,11 +145,11 @@ export function HeaderButtons({ themeOnly, onImage }: { themeOnly?: boolean; onI
           </div>
         </div>}
         <div className={cn(!themeOnly && "border-t pt-3")}>
-          <p className="mb-1.5 px-0.5 text-xs text-muted-foreground">થીમ{location.pathname!=="/yogi-gita" && " · Theme"}</p>
+          <p className="mb-1.5 px-0.5 text-xs text-muted-foreground">થીમ</p>
           <div className="grid grid-cols-2 gap-2">
             {[[false, "લાઇટ", Sun], [true, "ડાર્ક", Moon]].map(([d, label, Icon]) => (
               <Button key={String(d)} variant="outline" aria-pressed={dark === d} onClick={() => dark !== d && toggleTheme()}
-                className={cn("press h-10 gap-1.5", dark === d && "border-saffron bg-saffron-soft")}>
+                className="press h-10 gap-1.5" style={dark===d?{borderColor:"var(--saffron)",color:"var(--saffron)",background:"var(--saffron-soft)"}:undefined}>
                 {/* @ts-expect-error tuple element is a component */}
                 <Icon className="size-4" /> {label as string}
               </Button>
@@ -156,8 +158,8 @@ export function HeaderButtons({ themeOnly, onImage }: { themeOnly?: boolean; onI
         </div>
         <ReminderSwitch />
         <GlassSwitch />
-      </PopoverContent>
-    </Popover>
+      </div></DrawerContent>
+    </Drawer>
   )
 }
 
@@ -167,7 +169,7 @@ function GlassSwitch() {
   return (
     <button role="switch" aria-checked={on} onClick={toggleGlass}
       className="press flex w-full items-center justify-between gap-3 border-t pt-3 pb-0.5 text-left text-sm">
-      <span>લિક્વિડ ગ્લાસ{location.pathname!=="/yogi-gita" && " · Liquid glass"} <span className="block text-xs text-muted-foreground">પ્રયોગ{location.pathname!=="/yogi-gita" && " · Experimental"}</span></span>
+      <span>લિક્વિડ ગ્લાસ <span className="block text-xs text-muted-foreground">પ્રાયોગિક સુવિધા</span></span>
       <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", on ? "bg-saffron" : "bg-muted-foreground/30")}>
         <span className={cn("absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow transition-transform duration-200 ease-(--ease-out)", on && "translate-x-5")} />
       </span>

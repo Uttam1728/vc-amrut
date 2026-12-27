@@ -19,7 +19,6 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
   items: Item[]; start: number; onIndex: (n: number) => void; link: (n: number) => string; label: (it: Item) => string | undefined
   onReorder?: (items: Item[]) => void
 }) {
-  const textSize = useTextSize()
   const identity = () => items.map((_, k) => k)
   const [order] = useState(identity)
   const [i, setI] = useState(() => Math.min(Math.max(start, 0), items.length - 1))
@@ -27,7 +26,6 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
   const [sheet, setSheet] = useState(false)
   const [pill, setPill] = useState<string | null>(null)
   const [burst, setBurst] = useState(0)
-  const [topLong, setTopLong] = useState(false)
   const px = useMotionValue(0)
   const reduce = useReducedMotion()
   const topQuote = useRef<HTMLQuoteElement>(null)
@@ -35,6 +33,7 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
   // Which card waits underneath: the next one, or — while dragging right — the previous one.
   const [under, setUnder] = useState<"next" | "prev">("next")
   const busy = useRef(false)
+  const interacted = useRef(false)
   const n = items.length
 
   const away = () => Math.max(innerWidth, 400) * 1.2
@@ -58,19 +57,14 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
     busy.current = false
   }, [i, jump.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Long quotes scroll inside the card: an up/down drag scrolls the text. Sideways changes the card.
-  useLayoutEffect(() => {
-    const el = topQuote.current
-    setTopLong(!!el && el.scrollHeight > el.clientHeight + 1)
-  }, [i, order, jump.key, textSize])
-
   // First visit only: nudge the top card so the swipe is discoverable.
   useEffect(() => {
     if (items.length < 2 || localStorage.getItem("swipeHint")) return
     say("← સ્વાઇપ કરો →")
     const nudge = setTimeout(async () => {
-      if (reduce) return
+      if (reduce || interacted.current) return
       await animate(px, -56, { type: "spring", duration: 0.45, bounce: 0 })
+      if (interacted.current) return
       await animate(px, 0, { type: "spring", duration: 0.6, bounce: 0.35 })
     }, 700)
     localStorage.setItem("swipeHint", "1")
@@ -81,6 +75,7 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
   // Either way the card underneath is already the right one, so it simply grows into place. Endless both ways.
   const toss = (dir: number, velocity = 0) => {
     if (busy.current || n < 2) return false
+    interacted.current = true
     busy.current = true
     setUnder(dir < 0 ? "next" : "prev")
     navigator.vibrate?.(6)
@@ -111,12 +106,14 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
   //  · sideways anywhere → left = next, right = previous
   //  · up/down → only scrolls a long quote's text; the card itself never moves up or down
   // A swipe counts if it went 50px, was fast, or was a quick 20px flick.
-  type Gesture = { x0: number; y0: number; t0: number; axis?: "x" | "y"; s0: number; pts: { x: number; y: number; t: number }[] }
+  type Gesture = { x0: number; y0: number; t0: number; axis?: "x" | "y" | "pending"; s0: number; pts: { x: number; y: number; t: number }[] }
   const g = useRef<Gesture | null>(null)
   const inertia = useRef<{ stop: () => void } | null>(null)
 
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if ((e.target as Element).closest("button,a,input") || busy.current) return
+    interacted.current = true
+    px.stop()
     try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* not a live pointer (e.g. synthetic) — bubbling still delivers moves */ }
     inertia.current?.stop()
     g.current = { x0: e.clientX, y0: e.clientY, t0: performance.now(), s0: topQuote.current?.scrollTop ?? 0, pts: [] }
@@ -128,7 +125,16 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
     const dx = e.clientX - s.x0, dy = e.clientY - s.y0
     if (!s.axis) {
       if (Math.hypot(dx, dy) < 8) return
+      const body = topQuote.current
+      const scrollable = body && body.scrollHeight > body.clientHeight + 1
       s.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"
+      if (!scrollable && s.axis === "y") s.axis = "pending"
+    }
+    // Short cards have no vertical scroll. Ignore a vertical lead-in until
+    // horizontal intent is clear, and never interpret a vertical drag as a tap.
+    if (s.axis === "pending") {
+      if (Math.abs(dx) <= Math.max(8, Math.abs(dy))) return
+      s.axis = "x"
     }
     s.pts = [...s.pts.filter((p) => performance.now() - p.t < 100), { x: e.clientX, y: e.clientY, t: performance.now() }]
     const give = n < 2 ? 0.15 : 1 // a lone card only gives a little
@@ -145,6 +151,7 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
     const s = g.current
     g.current = null
     if (!s) return
+    if (s.axis === "pending") return
     if (!s.axis) return onTap()
     const [a, b] = [s.pts[0], s.pts[s.pts.length - 1]]
     const dt = a && b && b.t > a.t ? (b.t - a.t) / 1000 : 0
@@ -155,7 +162,8 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
       const max = bq ? bq.scrollHeight - bq.clientHeight : 0
       if (bq && max >= 1 && !reduce)
         inertia.current = animate(bq.scrollTop, 0, {
-          type: "inertia", velocity: -vel, min: 0, max, power: 0.6, timeConstant: 300,
+          // no min/max: Motion would spring back and forth at the edge; the browser already clamps scrollTop
+          type: "inertia", velocity: -vel, power: 0.6, timeConstant: 300,
           onUpdate: (v) => (bq.scrollTop = v),
         })
       return
@@ -202,7 +210,7 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
         initial={jump.key && !reduce ? enterFrom : false}
         animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }}
         transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-        className="relative mx-4 mt-2 mb-3 min-h-0 flex-1"
+        className="relative mx-3 md:mx-4 mt-2 mb-3 min-h-0 flex-1"
       >
         {visible
           .map((k, depth) => {
@@ -211,35 +219,33 @@ export function Deck({ items, start, onIndex, link, label, onReorder }: {
             return (
               <motion.figure
                 key={quoteKey(it.quote) + k}
-                aria-hidden={!top}
+                aria-hidden={!top} inert={!top}
                 onPointerDown={top ? onPointerDown : undefined}
                 onPointerMove={top ? onPointerMove : undefined}
                 onPointerUp={top ? onPointerUp : undefined}
-                onPointerCancel={top ? onPointerUp : undefined}
+                onPointerCancel={top ? () => { if (g.current) { g.current = null; px.set(0) } } : undefined}
                 style={
                   top ? { x: px, rotate, zIndex: 3 }
                   : depth === 1 ? { scale: scale1, y: y1, zIndex: 2 } : { scale: 0.9, y: 18, zIndex: 1 }
                 }
                 className={cn(
-                  "card-glow crystal absolute inset-0 flex origin-bottom flex-col rounded-3xl border bg-card p-6 pb-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(0,0,0,0.12)] select-none will-change-transform",
+                  "reading-sheet card-glow crystal absolute inset-0 flex origin-bottom flex-col rounded-3xl border bg-card px-[18px] md:px-6 pt-6 pb-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(0,0,0,0.12)] select-none will-change-transform",
                   !top && "pointer-events-none",
                   top && "touch-none",
                 )}
               >
                 <motion.div className="flex min-h-0 flex-1 flex-col" style={{ opacity: top ? 1 : depth === 1 ? progress : 0 }}>
-                  <div>
-                    <VachRef item={it} sub={label(it)} />
-                  </div>
+                  {it.quote.vachno<=-501 ? <VachRef item={it}/> :
+                    <div className="reading-label"><span aria-hidden>“</span><p>{label(it) || it.topic}</p></div>}
                   <blockquote
                     ref={top ? topQuote : undefined}
                     className={cn(
                       "min-h-0 flex-1 touch-none overflow-y-auto overscroll-contain [scrollbar-width:none] font-serif text-(length:--qs) leading-[1.9] text-card-foreground",
-                      top && topLong && "[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] pb-6",
                     )}
                   >
-                    {it.quote.vachno<=-501?<img className="h-full w-full object-contain" draggable={false} src={"/yogi-pages/"+it.quote.no+".webp"} alt={it.quote.text}/>:it.quote.text}
+                    {it.quote.vachno<=-501?<img className="h-full w-full object-contain" draggable={false} src={"/yogi-pages/"+it.quote.no+".webp"} alt={it.quote.text}/>:<Passage item={it}/>}
                   </blockquote>
-                  <figcaption className="mt-3">
+                  <figcaption className="mt-3 border-t pt-2">
                     <QuoteActions item={it} url={link(k)} advance={top && n > 1 ? () => toss(-1) : undefined} />
                   </figcaption>
                 </motion.div>
@@ -382,4 +388,57 @@ function ReorderRow({ item, n, current, onJump }: { item: Item; n: number; curre
       </span>
     </Reorder.Item>
   )
+}
+
+// Size the two waiting cards as well, before they slide into view.
+function Passage({item}: {item:Item}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const textSize = useTextSize()
+  useLayoutEffect(() => {
+    const body = ref.current
+    const el = body?.parentElement
+    if (!el || !body) return
+    function measure() {
+      if (!el || !body || !el.isConnected || !el.clientHeight) return
+      // Include the reference in the measured height. Keep the chosen size
+      // independent of the reader's A+/A- offset so that every step works.
+      const offset = el.scrollTop
+      const root = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const base = 1.125 * root
+      const target = el.clientHeight * .7
+      let low = Math.ceil(base * 2)
+      let high = Math.floor(Math.min(root * 2.125, el.clientWidth / 8) * 2)
+      let chosen = base
+      let distance = Infinity
+      const sample = (px: number) => {
+        body.style.fontSize = px + "px"
+        const height = body.offsetHeight
+        const delta = Math.abs(height - target)
+        if (height <= el.clientHeight && delta < distance) {
+          distance = delta
+          chosen = px
+        }
+        return height
+      }
+      if (sample(base) < target) {
+        while (low <= high) {
+          const mid = Math.floor((low + high) / 2)
+          if (sample(mid / 2) < target) low = mid + 1
+          else high = mid - 1
+        }
+      }
+      body.style.fontSize = "calc(var(--qs) + " + (chosen - base) + "px)"
+      el.classList.toggle("scrolling-passage",body.offsetHeight > el.clientHeight + 1)
+      el.scrollTop = offset
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    document.fonts.addEventListener("loadingdone",measure)
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener("loadingdone",measure)
+    }
+  }, [item.quote.text, textSize])
+  return <div className="passage" ref={ref}><div>{item.quote.text}</div><VachRef item={item}/></div>
 }

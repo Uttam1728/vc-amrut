@@ -22,7 +22,7 @@ export function VachRef({ item, sub }: { item: Item; sub?: string }) {
     <button className="flex min-h-11 items-center gap-2 text-sm" onClick={()=>window.dispatchEvent(new CustomEvent("letter",{detail:item.quote.no}))}><Maximize2 className="size-4"/>મોટું જુઓ</button>
   </div>
   return (
-    <div className="mb-4">
+    <div className="quote-ref mb-4">
       {/* opens every amrut bindu from this Vachanamrut */}
       <a href={item.quote.vachno<0?vachUrl(item.quote.vachno):linkTo({ t: vachRoute(item.quote.vachno) })}
         className="press text-sm leading-snug font-semibold tracking-tight text-saffron">
@@ -57,11 +57,12 @@ export function QuoteCard({ id, item, url, flash, where, q }: { id?: string; ite
         flash && "border-foreground/30 shadow-[0_0_0_4px_color-mix(in_oklch,var(--foreground)_8%,transparent)]",
       )}
     >
-      <VachRef item={item} sub={where?.join("  ·  ")} />
+      {item.quote.vachno<=-501 && <VachRef item={item} />}
       <blockquote className="font-serif text-(length:--qs) leading-[1.95] text-card-foreground">
         {item.quote.vachno<=-501?<button onClick={()=>window.dispatchEvent(new CustomEvent("letter",{detail:item.quote.no}))}><img src={"/yogi-pages/"+item.quote.no+".webp"} alt={item.quote.text}/></button>:q ? <Highlight text={item.quote.text} q={q} /> : item.quote.text}
       </blockquote>
-      <figcaption className="mt-4">
+      {item.quote.vachno> -501 && <div className="mt-2"><VachRef item={item} sub={where?.join("  ·  ")} /></div>}
+      <figcaption className="mt-4 border-t pt-2">
         <QuoteActions item={item} url={url} />
       </figcaption>
       {burst > 0 && (
@@ -184,7 +185,7 @@ const canShareFiles = (() => {
  * Phones: the share sheet with the picture attached (WhatsApp/Telegram/X links can't carry images).
  * Desktop: picture copied to the clipboard, and the app opens with the note filled in — paste with ⌘V / Ctrl+V.
  */
-function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; onReport: () => void }) {
+export function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; onReport: () => void }) {
   const [open, setOpen] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   useEffect(() => {
@@ -258,7 +259,7 @@ function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: string; 
       <PopoverTrigger render={<Button variant="ghost" size="icon" className="press size-10 text-muted-foreground" aria-label="શેર કરો" data-tip="શેર કરો · Share" />}>
         <Share2 className="size-[18px]" />
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" initialFocus={false} className="w-60 gap-0 p-1.5">
+      <PopoverContent align="start" side="top" initialFocus={false} className="action-panel w-64 gap-0 p-2">
         <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">ચિત્ર સાથે મોકલો{!yg && " · Share as picture"}</p>
         {Object.entries(shareTargets(item.topic, url, sv, yg)).map(([app, href]) => {
           const [bg, icon] = brand[app as keyof typeof brand]
@@ -384,8 +385,8 @@ function ListMenu({ item }: { item: Item }) {
       <PopoverTrigger render={<Button variant="ghost" size="icon" className={cn("press size-10", inAny ? "text-foreground" : "text-muted-foreground")} aria-label="યાદીમાં ઉમેરો" data-tip="યાદીમાં ઉમેરો · Add to list" />}>
         {inAny ? <ListChecks className="size-[18px]" /> : <ListPlus className="size-[18px]" />}
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" initialFocus={false} className="w-64 gap-1 p-1.5">
-        <p className="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">મારી યાદીઓ · My lists</p>
+      <PopoverContent align="start" side="top" initialFocus={false} className="action-panel w-72 gap-1 p-2">
+        <p className="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">મારી યાદીઓ</p>
         <div className="max-h-56 overflow-y-auto">
           {lists.map((l) => {
             const on = inList(l, item)

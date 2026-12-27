@@ -3,7 +3,7 @@
 import { readBook } from "@/lib/store"
 
 const bookName = () => (readBook() === "sv" ? "સ્વામીની વાતો" : "વચનામૃત")
-const appName = () => (readBook() === "sv" ? "સ્વામીની વાતો" : "વચનામૃત અમૃત બિંદુ")
+const appName = () => (readBook() === "sv" ? "સ્વામીની વાતો" : "અમૃત બિંદુ")
 const unit = () => (readBook() === "sv" ? "વાતો" : "અમૃત બિંદુ")
 
 export type PrintQuote = { reference: string; title?: string; where?: string; text: string }

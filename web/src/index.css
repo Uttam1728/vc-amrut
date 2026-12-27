@@ -302,3 +302,11 @@
   #print-root blockquote { font-family: var(--font-serif); font-size: 12.5pt; line-height: 1.75; margin: 3pt 0 0; }
   #print-root footer { color: #8a8178; margin-top: 18pt; text-align: center; }
 }
+.newhome{--accent:var(--saffron)}
+.dark .newhome[data-edition=yg]{--accent:#a3d6f9}
+.dark .newhome[data-edition=sv]{--accent:#ffcf7b}
+.daycard{background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 15%,var(--card)),var(--card) 86%);color:var(--accent)}
+.daycard button{cursor:pointer}
+.newhome header h1{font-family:"Noto Serif Gujarati Variable",serif;font-weight:700;font-size:32px}
+@media(max-height:740px){.newhome header img{height:164px}.daycard blockquote{-webkit-line-clamp:3}}
+@media(max-width:767px){main:has(.newhome){scrollbar-width:none}main:has(.newhome)::-webkit-scrollbar{display:none}}

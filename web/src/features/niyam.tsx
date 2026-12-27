@@ -1,6 +1,7 @@
+import {CalendarDays} from "lucide-react"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { X, ChevronDown, ArrowUpRight, Check } from "lucide-react"
+import { X, ArrowUpRight, Check } from "lucide-react"
 import { type ByVach, guDigits, titles, vachItems, vachLabel, vachUrl } from "@/lib/data"
 import { linkTo } from "@/lib/store"
 import { quoteCode } from "@/lib/quoteLinks"
@@ -96,6 +97,8 @@ export function Niyam({ byVach }: { byVach: ByVach }) {
     }
   }, [screen])
   if (week >= assignments.length) return null
+  const completed = Array.from({ length: 7 }, (_, i) => week * 7 + i)
+    .filter(n => n === d ? done : n < d && !!localStorage.getItem(dayKey(n))).length
   function toggle() {
     if (today() !== d) return
     if (done) localStorage.removeItem(dayKey(d))
@@ -103,56 +106,15 @@ export function Niyam({ byVach }: { byVach: ByVach }) {
     setDone(!done)
   }
   return (
-    <section className="mx-auto mb-4 max-w-xl">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">નિત્ય નિયમ વચનામૃત</h2>
-        <button className="flex min-h-11 items-center gap-1 text-sm text-saffron" onClick={() => setScreen("month")}>
-          જાન્યુઆરી ૨૦૨૭ <ChevronDown size={16} />
-        </button>
-      </div>
-      <button
-        onClick={() => setScreen(week)}
-        className="relative block w-full overflow-hidden rounded-3xl border border-[#e9cda6] bg-linear-to-br from-[#fff9ef] to-[#ffedd1] p-4 text-left text-[#332317] dark:border-[#674627] dark:from-[#372718] dark:to-[#291c12] dark:text-[#ffedda]"
-      >
-        <img
-          alt=""
-          src="/img/manuscript.webp"
-          className="absolute top-0 right-0 h-1/2 w-1/2 object-cover opacity-25 [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_74%)]"
-        />
-        <span className="text-sm">
-          {d < 0 ? "આગામી નિયમ" : "આ અઠવાડિયે"} · {range(week)}
-        </span>
-        <strong className="mt-2 block font-serif text-2xl">{title(week)}</strong>
-        <span>{titles[assignments[week]]}</span>
-        <span className="my-3 flex justify-between border-t pt-3">
-          {["સોમ", "મંગળ", "બુધ", "ગુરુ", "શુક્ર", "શનિ", "રવિ"].map((name, i) => {
-            const n = week * 7 + i
-            const read = n === d ? done : !!localStorage.getItem(dayKey(n))
-            return (
-              <span key={name} className="grid justify-items-center gap-1 text-xs">
-                {name}
-                <span
-                  className={
-                    "grid size-8 place-items-center rounded-full text-sm " +
-                    (read ? "bg-green-800 text-white" : n === d ? "bg-[#a6430b] text-white" : "")
-                  }
-                >
-                  {read ? "✓" : guDigits(date(n).getUTCDate())}
-                </span>
-              </span>
-            )
-          })}
-        </span>
-        <span
-          className={"block rounded-xl p-3 text-center font-semibold text-white " + (done ? "bg-green-800" : "bg-[#a6430b]")}
-        >
-          {d < 0 ? "આગામી વાંચન જુઓ" : done ? "✓ આજે વાંચ્યું" : "આજનું નિયમ વચનામૃત વાંચો"} →
-        </span>
-      </button>
+    <section className="niyam-link mt-3 rounded-2xl border border-saffron/25 bg-saffron-soft px-4 flex items-center">
+      <button onClick={()=>setScreen("month")} className="p-3 -ml-3 text-saffron" aria-label="જાન્યુઆરી ૨૦૨૭"><CalendarDays size={22}/></button>
+      <button onClick={()=>setScreen(week)} className="flex flex-1 items-center justify-between text-left py-3"><span><span className="block text-xs text-saffron">નિત્ય નિયમ વચનામૃત</span><strong>{title(week)}</strong></span><span className="text-right text-sm text-saffron shrink-0">
+        <span className="block text-xs text-muted-foreground">{d < 0 ? range(week) : `આ અઠવાડિયે ${guDigits(completed)}/૭ દિવસ`}</span>
+        {d<0?"આગામી નિયમ":done?"✓ આજે વાંચ્યું":"આજે વાંચો"} ›</span></button>
       {screen !== null &&
         createPortal(
           <div
-            className="fixed inset-0 z-[45] grid place-items-center bg-black/55 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]"
+            className="fixed inset-0 z-[45] grid place-items-center bg-black/55 px-2 md:px-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]"
             onClick={(e) => {
               if (e.target === e.currentTarget) setScreen(null)
             }}
@@ -162,7 +124,7 @@ export function Niyam({ byVach }: { byVach: ByVach }) {
               aria-modal="true"
               aria-label="નિત્ય નિયમ"
               className={
-                "flex min-h-0 w-full max-w-xl flex-col overflow-hidden rounded-3xl bg-background p-4 text-foreground " +
+                "flex min-h-0 w-full max-w-xl flex-col overflow-hidden rounded-3xl bg-background px-3 md:px-4 py-4 text-foreground " +
                 (screen === "month" ? "max-h-full" : "h-full")
               }
             >
@@ -229,13 +191,13 @@ function Reader({ index, byVach, done, toggle }: { index: number; byVach: ByVach
   }, [id])
   return (
     <>
-      <div className="my-2 flex rounded-xl bg-muted p-1">
+      <div className="my-3 flex rounded-full bg-muted p-1">
         {[missing, !missing].map((value) => (
           <button
             key={String(value)}
             aria-pressed={cards === value}
             onClick={() => setCards(value)}
-            className="flex-1 rounded-lg py-2.5 text-sm text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm"
+            className="flex-1 rounded-full py-2.5 text-sm text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm"
           >
             {value ? "અમૃત બિંદુ" : "સંપૂર્ણ વચનામૃત"}
           </button>
@@ -256,7 +218,7 @@ function Reader({ index, byVach, done, toggle }: { index: number; byVach: ByVach
           {rows ? (
             <>
               {rows.map((p, i) => (
-                <p key={i} className="mb-5 indent-[2em] font-serif text-lg leading-[1.9] whitespace-pre-line">
+                <p key={i} className="mb-5 text-justify [overflow-wrap:anywhere] font-serif text-[length:var(--qs)] leading-[1.85] whitespace-pre-line">
                   {p}
                 </p>
               ))}
@@ -284,7 +246,7 @@ function Reader({ index, byVach, done, toggle }: { index: number; byVach: ByVach
         )}
       </div>
       {cards && (
-        <div className="-mx-4 flex min-h-0 flex-1 flex-col">
+        <div className="-mx-3 md:-mx-4 flex min-h-0 flex-1 flex-col">
           <Deck
             items={items}
             start={0}

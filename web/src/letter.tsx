@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { guDigits } from "./lib/data"
 import { Share2 } from "lucide-react"
 import { Button } from "./components/ui/button"
 export const pageUrl = (n: number) => "/yogi-pages/" + n + ".webp"
@@ -78,7 +79,7 @@ export function Viewer() {
     >
       <div style={{ display: "flex", height: "100%", flexDirection: "column" }}>
         <div className="flex justify-between p-5">
-          <span>હસ્તલિખિત પત્ર · {page} / 15</span>
+          <span>હસ્તલિખિત પત્ર · {guDigits(page || 1)} / ૧૫</span>
           <button onClick={() => dialog.current?.close()}>બંધ કરો ✕</button>
         </div>
         <div
@@ -105,7 +106,7 @@ export function Viewer() {
             src={page ? pageUrl(page) : undefined}
           />
         </div>
-        <div className="flex justify-center gap-8 p-5">
+        <div className="zoom-bar flex justify-center gap-6">
           <button className="size-10" onClick={() => update(pos.k / 1.5)}>
             −
           </button>
