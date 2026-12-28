@@ -1,4 +1,4 @@
-// Daily reminder (9:00 Vachanamrut / 9:05 Swamini Vato and Yogi Gita): the switch in ⚙ and a one-time card on Home. Logic in lib/push.ts.
+// Daily reminder (9:00 Vachanamrut / 9:05 Swamini Vato, Yogi Gita and Satsang Diksha): the switch in ⚙ and a one-time card on Home. Logic in lib/push.ts.
 import { useState } from "react"
 import { Bell, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -10,10 +10,11 @@ import { readBook } from "@/lib/store"
 // per book: the switch turns on the reminder of the book you're in
 const YG = () => location.pathname === "/yogi-gita"
 const SV = () => readBook() === "sv"
-const TITLE = () => YG() ? "રોજ સવારે ૯:૦૫ વાગ્યે યોગી ગીતા" : (SV() ? "રોજ સવારે ૯:૦૫ વાગ્યે સ્વામીની વાત" : "રોજ સવારે ૯ વાગ્યે અમૃત બિંદુ")
-const WHAT = () => YG() ? "આજની પ્રેરણાનું પહેલું કાર્ડ સૂચના તરીકે આવશે." : (SV() ? "દરરોજ સવારે ૯:૦૫ વાગ્યે આજની પહેલી વાત સૂચના તરીકે આવશે · Daily reminder, 9:05 AM"
+const SD = () => readBook() === "sd"
+const TITLE = () => YG() ? "રોજ સવારે ૯:૦૫ વાગ્યે યોગી ગીતા" : SD() ? "રોજ સવારે ૯:૦૫ વાગ્યે સત્સંગ દીક્ષા" : (SV() ? "રોજ સવારે ૯:૦૫ વાગ્યે સ્વામીની વાત" : "રોજ સવારે ૯ વાગ્યે અમૃત બિંદુ")
+const WHAT = () => YG() ? "આજની પ્રેરણાનું પહેલું કાર્ડ સૂચના તરીકે આવશે." : SD() ? "દરરોજ સવારે ૯:૦૫ વાગ્યે આજનો પહેલો શ્લોક સૂચના તરીકે આવશે · Daily reminder, 9:05 AM" : (SV() ? "દરરોજ સવારે ૯:૦૫ વાગ્યે આજની પહેલી વાત સૂચના તરીકે આવશે · Daily reminder, 9:05 AM"
   : "દરરોજ સવારે ૯ વાગ્યે આજનું પહેલું અમૃત બિંદુ સૂચના તરીકે આવશે · Daily reminder, 9 AM")
-const CARD_KEY = () => YG() ? "reminderCard-yg" : (SV() ? "reminderCard-sv" : "reminderCard") // the Home card is offered once per book
+const CARD_KEY = () => YG() ? "reminderCard-yg" : (SD() ? "reminderCard-sd" : SV() ? "reminderCard-sv" : "reminderCard") // the Home card is offered once per book
 
 /** ⚙ → the daily reminder: one switch per book (independent choices), or what to do when it can't be switched here. */
 export function ReminderSwitch() {
@@ -34,6 +35,7 @@ export function ReminderSwitch() {
         <BookReminder book="vach" label="વચનામૃત" time="૯:૦૦" onNote={setNote} />
         <BookReminder book="yg" label="યોગી ગીતા" time="૯:૦૫" onNote={setNote} />
         <BookReminder book="sv" label="સ્વામીની વાતો" time="૯:૦૫" onNote={setNote} />
+        <BookReminder book="sd" label="સત્સંગ દીક્ષા" time="૯:૦૫" onNote={setNote} />
       </>)}
       {note && <p aria-live="polite" className="pt-1.5 text-xs text-saffron">{note}</p>}
     </div>

@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS push_subs (
   vach        INTEGER NOT NULL DEFAULT 1,    -- wants the 9:00 Vachanamrut reminder
   sv          INTEGER NOT NULL DEFAULT 0,    -- wants the 9:05 Swamini Vato reminder
   yg          INTEGER NOT NULL DEFAULT 0,
+  sd          INTEGER NOT NULL DEFAULT 0,    -- wants the 9:05 Satsang Diksha reminder
+  last_sent_sd TEXT,
   last_sent_yg TEXT,
   last_sent_sv TEXT,                         -- last day the Swamini Vato reminder went out
   owner       INTEGER NOT NULL DEFAULT 0     -- 1 = the owner's phone: gets the open-feedback reminder
@@ -35,6 +37,7 @@ CREATE TABLE IF NOT EXISTS push_subs (
 --   ALTER TABLE feedback ADD COLUMN resolved INTEGER NOT NULL DEFAULT 0;
 --   ALTER TABLE push_subs ADD COLUMN owner INTEGER NOT NULL DEFAULT 0;
 -- A database made before the Swamini Vato reminder: run migrate-sv-reminder.sql once instead (adds the last three columns).
+-- A database made before the Satsang Diksha reminder: run migrate-sd-reminder.sql once.
 CREATE INDEX IF NOT EXISTS push_subs_ip_time ON push_subs (ip_hash, created_at);
 
 -- /api/admin sign-ins (functions/api/admin.ts). Only a hash of the cookie is stored.

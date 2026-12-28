@@ -26,6 +26,8 @@ Deploy only when the user asks. The deploy commands are in PROJECT_NOTES.md → 
 | `web/src/App.tsx` | Shell: data load, route → screen, search results, sections per screen, desktop sidebar, loading skeleton |
 | `web/src/lib/data.ts` | Shared types (Data, Section, ByVach), screen names (HOME/TODAY/SAVED/VACHS…), today's picks, Vachanamrut numbering/labels/codes, titles, IMAGES, `useDesktop` |
 | `web/src/lib/updateReady.ts` | `keepUpdated`: silent background update, then a reload on the same screen |
+| `web/src/lib/diksha.ts` / `books.ts` | Satsang Diksha's data shape and topic groups / the book chooser's cards and counts |
+| `web/src/features/reminder.tsx` | Daily reminder switches and Home card (one per book) |
 | `web/src/lib/search.ts` | Gujarati search: matching and ranking (topics → subtopics → quotes) |
 | `web/functions/api/admin.ts` | Owner's page `/api/admin`: Google sign-in, feedback list, mark done |
 | `web/src/features/nav.tsx` | Phone tab bar, folded side rail, sidebar links, header buttons (theme / text size / glass) |

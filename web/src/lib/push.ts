@@ -1,4 +1,4 @@
-// Daily reminder: turn it on/off in this browser, one per book — 9:00 Vachanamrut, 9:05 Swamini Vato and Yogi Gita (the book you're in). The server side is functions/api/push.ts (stores the
+// Daily reminder: turn it on/off in this browser, one per book — 9:00 Vachanamrut, 9:05 Swamini Vato, Yogi Gita and Satsang Diksha (the book you're in). The server side is functions/api/push.ts (stores the
 // subscription) and push-worker/ (sends today's first amrut bindu every morning). Works on Android, computers,
 // and iPhone only from the Home Screen app (Apple's rule) — in a Safari tab we show "add to Home Screen" instead.
 import { useSyncExternalStore } from "react"

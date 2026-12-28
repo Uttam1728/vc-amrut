@@ -8,7 +8,7 @@ const VERSION = "dev"
 const PRECACHE = []
 const CACHE = `vq-${VERSION}`
 
-const books = new Set(["/subtopics.json", "/vato.json"])
+const books = new Set(["/subtopics.json", "/vato.json", "/diksha.json"])
 const nativeGzip = typeof DecompressionStream === "function"
 function cachePath(path) {
   return nativeGzip && books.has(path) ? path + ".bin" : path

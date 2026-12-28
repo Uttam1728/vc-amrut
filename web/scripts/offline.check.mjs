@@ -8,6 +8,12 @@
 // Not tested, on purpose: the feedback form (sends to the server — needs the internet by design), "પૂરું વાંચો" /
 // "પૂરું વચનામૃત" (open anirdesh.com — internet), the "new update" pill (appears only when online). The phone's own
 // share sheet can't be driven by a test, so the test uses the app's no-share-sheet path (download / copy) instead.
+//
+// The npm script runs this through offline.parallel.mjs, which splits it into parts to save time.
+//
+// While working on one part: ONLY=satsang npm run test:offline (section names, comma-separated, any part of the name;
+// the build checks and the first visit always run). Saved uses what an earlier section saved: it
+// needs “A topic”, so ONLY="a topic,saved". A deploy needs the full run.
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
@@ -15,23 +21,35 @@ import path from "node:path"
 import { gunzipSync } from "node:zlib"
 import puppeteer from "puppeteer-core"
 
-const dist = path.resolve(import.meta.dirname, "../dist")
+const web = path.resolve(import.meta.dirname, "..")
+const dist = process.env.OFFLINE_DIST || path.join(web, "dist")
 const PORT = Number(process.env.OFFLINE_TEST_PORT || 4199)
 const BASE = `http://localhost:${PORT}`
 const CHROME = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
-const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+let wait = sleep // inside the browser run: ends as soon as the screen is quiet
 
 // Every check runs even if an earlier one failed; the summary lists them all.
 const failed = []
-let passed = 0
+let passed = 0, skipped = 0
+const ONLY = process.env.ONLY?.toLowerCase().split(",").map((x) => x.trim()).filter(Boolean)
+const SKIP = process.env.SKIP?.split(",")
+let selected = true
+const section = (title) => {
+  const has = (list) => list.some((o) => title.toLowerCase().includes(o))
+  selected = /^(Build|First visit)/.test(title) || ((!ONLY || has(ONLY)) && !(SKIP && has(SKIP)))
+  if (selected) console.log(`${title === "Build" ? "" : "\n"}${title} · ${Math.round(process.uptime())}s`)
+}
 async function check(name, fn) {
-  try { await fn(); passed++; console.log(`  ✓ ${name}`) }
+  if (!selected) return void skipped++
+  const t = Date.now(), slow = () => (Date.now() - t > 3000 ? ` (${((Date.now() - t) / 1000).toFixed(1)}s)` : "")
+  try { await fn(); passed++; console.log(`  ✓ ${name}${slow()}`) }
   catch (e) { failed.push(name); console.log(`  ✗ ${name}\n      ${String(e.message).split("\n")[0]}`) }
 }
 
 // ── 1. The build ───────────────────────────────────────────────────────────
-console.log("Build")
+section("Build")
 assert.ok(existsSync(path.join(dist, "index.html")), "no dist/ — run `npm run build` first")
 const swPath = path.join(dist, "sw.js")
 const sw = readFileSync(swPath, "utf8")
@@ -42,15 +60,15 @@ await check("offline worker has this build's version and file list", () => {
   assert.ok(precache.includes("/"), "the app page itself isn't saved")
   for (const u of precache) if (u !== "/") assert.ok(existsSync(path.join(dist, u)), `listed but missing: ${u}`)
 })
-await check("both compressed books match the original text", () => {
-  for (const name of ["subtopics.json", "vato.json"]) {
+await check("compressed books match the original text", () => {
+  for (const name of ["subtopics.json", "vato.json", "diksha.json"]) {
     const file = path.join(dist, name)
     assert.deepEqual(gunzipSync(readFileSync(file + ".bin")), readFileSync(file))
   }
 })
 await check("every file the app uses is saved for offline", () => {
   const walk = (d) => readdirSync(d).flatMap((f) => (statSync(path.join(d, f)).isDirectory() ? walk(path.join(d, f)) : [path.join(d, f)]))
-  const used = new Set(["/subtopics.json", "/vato.json", "/vach.json", "/manifest.webmanifest"])
+  const used = new Set(["/subtopics.json", "/vato.json", "/diksha.json", "/vach.json", "/manifest.webmanifest"])
   for (const f of walk(dist).filter((f) => /\.(html|js|css)$/.test(f) && !f.endsWith("sw.js")))
     for (const [, u] of readFileSync(f, "utf8").matchAll(/["'`(](\/(?:assets|img)\/[^"'`)?#\s]+)/g)) used.add(u) // minified JS uses backticks
   // Font subsets for scripts the app never shows are deliberately not saved (see vite.config.ts).
@@ -59,11 +77,16 @@ await check("every file the app uses is saved for offline", () => {
 })
 
 // ── 2. Real Chrome ─────────────────────────────────────────────────────────
-const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort", "--bypass-lock"], { cwd: path.dirname(dist), stdio: ["ignore", "pipe", "pipe"] })
+const server = spawn(process.execPath, [path.join(web, "node_modules/vite/bin/vite.js"), "preview", "--outDir", dist, "--port", String(PORT), "--strictPort", "--bypass-lock"], { cwd: web, stdio: ["ignore", "pipe", "pipe"] })
 let serverLog = ""
 server.stdout.on("data", (d) => (serverLog += d)); server.stderr.on("data", (d) => (serverLog += d))
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-first-run"] })
 const original = sw
+// A stalled run fails instead of hanging (a full run takes under two minutes).
+setTimeout(() => {
+  console.log("\n✗ timed out after 5 minutes; still open:", process.getActiveResourcesInfo().join(", "))
+  writeFileSync(swPath, original); server.kill(); browser.process()?.kill("SIGKILL"); process.exit(1)
+}, 300_000).unref()
 try {
   for (let i = 0; ; i++) {
     try { if (await (await fetch(BASE + "/sw.js")).text() === sw) break } catch { /* not up yet */ }
@@ -101,6 +124,27 @@ try {
 
   // ── helpers, all on the current page ──
   let page
+  // A pause lasts until nothing has changed for 160 ms (no DOM change, scroll or running animation), at most ms.
+  // Longer pauses wait on things the screen doesn't show (files being made, menus closing on a timer): they stay fixed.
+  wait = async (ms) => {
+    if (ms <= 100 || ms > 1000) return sleep(ms)
+    const start = Date.now()
+    try {
+      await page.evaluate((max) => new Promise((done) => {
+        let last = performance.now()
+        const began = last, touch = () => (last = performance.now())
+        const seen = new MutationObserver(touch)
+        seen.observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+        addEventListener("scroll", touch, true)
+        const tick = setInterval(() => {
+          if (document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity)) touch()
+          const now = performance.now()
+          if (now - last < 160 && now - began < max) return
+          clearInterval(tick); seen.disconnect(); removeEventListener("scroll", touch, true); done()
+        }, 40)
+      }), ms)
+    } catch { await sleep(Math.max(0, ms - (Date.now() - start))) } // the page navigated meanwhile
+  }
   const visible = (sel) => `${sel}`
   const click = (sel) => page.evaluate((s) => {
     const el = [...document.querySelectorAll(s)].find((e) => e.getClientRects().length && !e.closest("[aria-hidden=true]"))
@@ -141,7 +185,7 @@ try {
   }
 
   // ── First visit, online ──
-  console.log("\nFirst visit (online)")
+  section("First visit (online)")
   page = await open({ phone: true })
   await page.goto(BASE, { waitUntil: "networkidle0" })
   await check("offline worker installed and every file saved", async () => {
@@ -152,9 +196,9 @@ try {
     assert.equal(await page.evaluate(async (v) => (await (await caches.open(`vq-${v}`)).keys()).length, version), precache.length)
   })
 
-  await check("only compressed copies of both books are cached", async () => {
+  await check("only compressed copies of the books are cached", async () => {
     const paths = await page.evaluate(async (v) => (await (await caches.open("vq-" + v)).keys()).map(r => new URL(r.url).pathname), version)
-    for (const url of ["/subtopics.json", "/vato.json"]) {
+    for (const url of ["/subtopics.json", "/vato.json", "/diksha.json"]) {
       assert.ok(paths.includes(url + ".bin"))
       assert.ok(!paths.includes(url))
     }
@@ -164,7 +208,7 @@ try {
   await page.setOfflineMode(true)
   await page.reload({ waitUntil: "load" })
 
-  console.log("\nPhone · Home (offline)")
+  section("Phone · Home (offline)")
   await check("app opens offline: text, Gujarati fonts, all pictures", () => usable("home"))
   await check("today's 5 carousel shows", async () => assert.ok(await has("આજનાં અમૃત બિંદુ")))
   await check("carousel dot 3 → moves to card 3", async () => {
@@ -258,7 +302,7 @@ try {
     await esc()
   })
 
-  console.log("\nPhone · Topics page (offline)")
+  section("Phone · Topics page (offline)")
   await go("#a=topics")
   await check("all 65 topics listed", async () => assert.equal(await count("main section a"), 65))
   await check("topic search filters the list", async () => {
@@ -272,7 +316,8 @@ try {
   })
   await check("☀ menu on Topics switches the theme", () => flipTheme('main [aria-label="સેટિંગ્સ · Settings"]'))
 
-  console.log("\nPhone · A topic (offline)")
+  section("Phone · A topic (offline)")
+  const madeList = selected
   await page.evaluate(() => document.querySelector("main section a").click()); await wait(900)
   const topicHash = await hash()
   await check("topic opens as a card deck", async () => assert.ok(await count(TOP) > 0))
@@ -416,7 +461,7 @@ try {
     assert.ok(text.includes("રોજ સવારે રિમાઇન્ડર") && text.includes("Add to Home Screen"), "reminder note missing")
   })
 
-  console.log("\nPhone · Vachanamrut (offline)")
+  section("Phone · Vachanamrut (offline)")
   await go("#a=vachanamrut")
   await check("Vachanamrut list shows", async () => assert.ok(await count("main section a") > 200))
   await check("search “લોયા ૬” finds it", async () => {
@@ -440,7 +485,7 @@ try {
     assert.match(await hash(), /vachanamrut/)
   })
 
-  console.log("\nPhone · Saved (offline)")
+  section("Phone · Saved (offline)")
   await go("#a=saved")
   await check("Saved shows your ♥ quotes", async () => assert.ok(await count(TOP) > 0))
   await check("pick the “પરીક્ષા” list", async () => {
@@ -453,7 +498,44 @@ try {
     assert.ok(await count('[aria-label="ખેંચીને ક્રમ બદલો"]') >= 1); await esc()
   })
 
-  console.log("\nPhone · Tab bar (offline)")
+  section("Phone · Satsang Diksha (offline)")
+  const chooseBook = async (name) => {
+    await go("#"); await click('main header [aria-label^="ગ્રંથ બદલો"]'); await wait(700)
+    await clickText(name, SHEET); await wait(1500)
+  }
+  await check("chooser → Satsang Diksha, Today shows the shlok", async () => {
+    await chooseBook("સત્સંગ દીક્ષા"); await waitText("આજના શ્લોક"); await usable("Satsang Diksha home")
+    assert.ok(await count(".daycard .shlok") > 0, "no shlok on the Today card")
+  })
+  await check("all 39 topics listed", async () => { await go("#a=topics&b=sd"); assert.equal(await count("main section a"), 39) })
+  await check("all 275 shlok cards listed", async () => { await go("#a=vachanamrut&b=sd"); assert.equal(await count("main section a"), 275) })
+  await check("search by number “112” finds the combined card ૧૧૧–૧૧૪", async () => {
+    await type("main input", "112")
+    assert.equal(await count("main section a"), 1)
+    assert.ok(await has("૧૧૧–૧૧૪"))
+  })
+  await check("combined card shows all four verses above one meaning", async () => {
+    await page.evaluate(() => document.querySelector("main section a").click()); await wait(1200)
+    assert.equal(await count(`${TOP} .shlok > span`), 8)
+    assert.equal(await count(`${TOP} .meaning`), 1)
+  })
+  await check("shlok title dropdown lists the seven groups and switches", async () => {
+    await click('[aria-label="શ્લોક"]'); await wait(700)
+    assert.equal(await count(`${SHEET} div.overflow-y-auto button`), 7)
+    await clickText("૧–૫૦", SHEET); await wait(1000)
+    assert.match(await hash(), /p30001/)
+  })
+  await check("share → Download makes a picture", async () => {
+    const n = (await downloads()).length
+    await click(`${TOP} [aria-label="શેર કરો"]`); await wait(600)
+    await clickText("ડાઉનલોડ", "[data-slot=popover-content]"); await wait(2500)
+    const d = (await downloads()).slice(n).at(-1)
+    assert.ok(d, "no picture"); assert.deepEqual(d.head.slice(0, 2), [0xff, 0xd8], "not a JPEG"); assert.ok(d.size > 20_000)
+    await esc()
+  })
+  await check("chooser → back to Vachanamrut", async () => { await chooseBook("વચનામૃત"); await waitText("આજનાં અમૃત બિંદુ") })
+
+  section("Phone · Tab bar (offline)")
   for (const [label, want] of [["હોમ", /^#?$/], ["વિષયો", /./], ["વચનામૃત", /vachanamrut/], ["સાચવેલાં", /saved/]])
     await check(`tab “${label}”`, async () => {
       await page.evaluate((l) => [...document.querySelectorAll("nav a")].find((a) => a.textContent.includes(l)).click(), label); await wait(800)
@@ -465,10 +547,14 @@ try {
   await page.close()
 
   // ═════════════════════════ COMPUTER, OFFLINE ═════════════════════════
-  console.log("\nComputer (offline)")
+  section("Computer (offline)")
   page = await open({ phone: false })
   await page.setOfflineMode(true)
   await page.goto(BASE, { waitUntil: "load" })
+  if (!madeList) { // “A topic” makes this list; when it runs in another part, put it there directly
+    await page.evaluate(() => localStorage.setItem("lists", JSON.stringify([{ name: "પરીક્ષા", items: [] }])))
+    await page.reload({ waitUntil: "load" })
+  }
   await check("app opens offline on a computer", () => usable("desktop home"))
   await check("carousel ‹ › arrows", async () => {
     const a = await dot(); await click('.daycard [aria-label="આગલું"]'); await wait(900)
@@ -543,10 +629,10 @@ try {
   })
 
   // ═════════════════════════ UPDATE ═════════════════════════
-  console.log("\nUpdate")
+  section("Update")
   await page.setOfflineMode(false)
   const next = `test${Date.now().toString(36)}`
-  writeFileSync(swPath, original.replace(`const VERSION = "${version}"`, `const VERSION = "${next}"`)) // a new deploy
+  if (selected) writeFileSync(swPath, original.replace(`const VERSION = "${version}"`, `const VERSION = "${next}"`)) // a new deploy
   await check("new version saved completely, then takes over; old one removed", async () => {
     const reloaded = page.waitForNavigation({ timeout: 20000 })
     await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()))
@@ -558,6 +644,7 @@ try {
     await page.setOfflineMode(true); await page.reload({ waitUntil: "load" }); await usable("after update")
   })
 
+  selected = true // every part reports its own errors
   await check("no JavaScript errors anywhere", () => assert.deepEqual(errors, []))
 } finally {
   writeFileSync(swPath, original)
@@ -565,6 +652,8 @@ try {
   server.kill()
 }
 
-console.log(`\n${passed} passed, ${failed.length} failed`)
-if (failed.length) { console.log(`\nOffline NOT OK ❌ — fix before deploying:\n${failed.map((f) => `  · ${f}`).join("\n")}`); process.exit(1) }
-console.log("Offline OK ✅")
+console.log(`\n${Math.round(process.uptime())}s: ${passed} passed, ${failed.length} failed${ONLY ? `, ${skipped} skipped (ONLY=${ONLY})` : ""}`)
+if (failed.length) { console.log(`\nOffline NOT OK ❌ — fix before deploying:\n${failed.map((f) => `  · ${f}`).join("\n")}`) }
+else console.log(ONLY || SKIP ? "Selected sections OK — run the full test before deploying." : "Offline OK ✅")
+// Exit now: Chrome's crash reporter can outlive Chrome and hold our pipe open, which kept this process waiting for minutes.
+process.stdout.write("", () => process.exit(failed.length ? 1 : 0))

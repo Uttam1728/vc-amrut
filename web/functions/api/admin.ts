@@ -64,7 +64,7 @@ export async function onRequestGet(ctx: Ctx) {
   const { results: feedback } = await env.DB.prepare(
     "SELECT id, created_at, kind, message, name, quote, resolved FROM feedback ORDER BY id DESC LIMIT ?",
   ).bind(500).all()
-  const subs = await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subs WHERE vach = ? OR sv = 1 OR yg = 1").bind(1).first<{ n: number }>()
+  const subs = await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subs WHERE vach = ? OR sv = 1 OR yg = 1 OR sd = 1").bind(1).first<{ n: number }>()
   const t = token(request)! // each visit starts the 90 days again, so an owner who uses it stays signed in
   await env.DB.prepare("UPDATE admin_sessions SET expires = datetime('now', ?) WHERE hash = ?").bind(`+${DAYS} days`, await hash(t)).run()
   return json({ feedback, reminders: subs?.n ?? 0 }, 200, cookie(t, DAYS * 86400))

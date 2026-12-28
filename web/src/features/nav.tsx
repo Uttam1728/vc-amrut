@@ -1,13 +1,16 @@
+import { useState } from "react"
 import { motion } from "motion/react"
-import { Settings2, BookOpen, CalendarDays, House, Minus, Moon, Plus, Search, Bookmark, ScrollText, Sun, PanelLeftOpen } from "lucide-react"
+import { Check, ChevronDown, Settings2, BookOpen, CalendarDays, House, Minus, Moon, Plus, Search, Bookmark, ScrollText, Sun, PanelLeftOpen } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { GlassLens } from "@/components/liquid-glass/glass-lens"
 import { GlassPanelLayer } from "@/components/glass"
 import { setTextSize, linkTo, toggleTheme, useDark, useTextSize, TEXT_SIZES, toggleGlass, useGlass, useBook } from "@/lib/store"
-import { HOME, TOPICS, TODAY, SAVED, VACHS, vachNo, L } from "@/lib/data"
-import {load,selectBook} from "../library"
+import { HOME, TOPICS, TODAY, SAVED, VACHS, vachNo, L, guDigits } from "@/lib/data"
+import { BOOK_CARDS } from "@/lib/books"
+import { type Book, load, selectBook } from "../library"
 import { ReminderSwitch } from "@/features/reminder"
 
 /** Phone navigation lives at the bottom, in thumb reach. Topics count as "Home" — that's where you pick them. */
@@ -179,24 +182,66 @@ function GlassSwitch() {
 
 // ── Pickers: combobox on desktop, bottom sheet on phones ─────────────────────
 
+/** Each book's picture on its card: how tall it is drawn, how far it is moved, so the face stays whole and clear of the name. */
+const COVER = {
+  vach: { src: "/img/sabha.webp", bg: "from-[#6d2f12] to-[#a8551f]", style: { height: "100%", width: "44%", right: 0, top: 0, objectFit: "cover", objectPosition: "88% center" } },
+  sv: { src: "/img/gunatitanand.webp", bg: "from-[#33232a] to-[#2b2a33]", style: { height: "112%", right: 0, top: "0%" } },
+  yg: { src: "/yogi-cover.webp", bg: "from-[#1d4a68] to-[#3f8fc0]", style: { height: "150%", right: "-12%", top: "-28%" } },
+  sd: { src: "/img/mahant-swami.webp", bg: "from-[#4a2412] to-[#8a4a1c]", style: { height: "150%", right: "-6%", top: "-2%" } },
+} as const
+
 /**
  * The one book switch (Home banner on phones, top of the sidebar on computers): the whole app follows it.
- * Switching opens that book's Home.
+ * One button with the open book's name → every book with its picture and size: a bottom sheet on phones, a menu on
+ * computers. Choosing one opens that book's Home.
  */
 export function BookSwitch({ onImage, className }: { onImage?: boolean; className?: string }) {
-  const currentBook=useBook()
-  const book = location.pathname==="/yogi-gita"?"yg":currentBook
+  const [open, setOpen] = useState(false)
+  const current = useBook()
+  const book = location.pathname === "/yogi-gita" ? "yg" : current
+  const choose = (b: Book) => { setOpen(false); if (b !== book) void selectBook(b) }
+  const button = (
+    <button className={cn("press inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-[15px] font-semibold",
+      onImage ? "bg-black/60 text-white backdrop-blur-md" : "w-full bg-saffron-soft text-saffron")} aria-label={`ગ્રંથ બદલો · ${L().name}`}>
+      <BookOpen className="size-[18px]" />{L().name}<ChevronDown className={cn("size-4", !onImage && "ml-auto")} />
+    </button>
+  )
+  const list = (small?: boolean) => (
+    <div role="group" aria-label="ગ્રંથ · Book" className="grid gap-2.5">
+      {BOOK_CARDS.map((b) => {
+        const c = COVER[b.id], on = b.id === book
+        return (
+          <button key={b.id} aria-pressed={on} onPointerDown={() => void load(b.id).catch(() => {})} onClick={() => choose(b.id)}
+            className={cn("press relative isolate shrink-0 overflow-hidden rounded-2xl bg-gradient-to-r text-left text-white", c.bg,
+              small ? "h-20" : "h-[6.25rem] short:h-20 [@media(max-height:600px)]:h-20", on && "outline-3 outline-offset-2 outline-saffron")}>
+            <img src={c.src} alt="" className="absolute -z-10 max-w-none [mask-image:linear-gradient(to_right,transparent,black_38%)]" style={{ width: "auto", ...c.style }} />
+            <span className="block max-w-[62%] pl-4">
+              <span className={cn("flex items-center gap-1.5 font-serif leading-snug font-semibold", small ? "text-base" : "text-lg")}>
+                {b.name}{on && <Check className="size-5 shrink-0 text-[#ffcf7b]" strokeWidth={3} />}
+              </span>
+              <span className="mt-0.5 block text-xs leading-normal text-white/90 tabular-nums">{guDigits(b.topics)} {b.of} · {guDigits(b.count)} {b.unit}</span>
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+  if (!onImage)
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger render={button} />
+        <PopoverContent align="start" initialFocus={false} className="w-80 p-3">{list(true)}</PopoverContent>
+      </Popover>
+    )
   return (
-    <div role="group" aria-label="ગ્રંથ · Book"
-      className={cn("flex rounded-full p-0.5 text-sm", onImage ? "bg-black/45 text-white/85 backdrop-blur-md" : "bg-muted text-muted-foreground", className)}>
-      {([["vach", "વચનામૃત"], ["sv", "સ્વામીની વાતો"],["yg","યોગી ગીતા"]] as const).map(([b, label]) => (
-        <button key={b} aria-pressed={book === b}
-          onPointerDown={()=>void load(b).catch(()=>{})} onClick={()=>void selectBook(b)}
-          className={cn("press flex-1 rounded-full px-1.5 py-1.5 whitespace-nowrap transition-colors duration-150",
-            book === b ? "bg-saffron font-medium text-white" : onImage ? "hover:text-white" : "hover:text-foreground")}>
-          {label}
-        </button>
-      ))}
+    <div className={className}>
+      <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
+        <DrawerTrigger render={button} />
+        <DrawerContent className="mx-auto max-w-xl">
+          <DrawerHeader><DrawerTitle>ગ્રંથ પસંદ કરો</DrawerTitle></DrawerHeader>
+          <div className="overflow-y-auto px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{list()}</div>
+        </DrawerContent>
+      </Drawer>
     </div>
   )
 }

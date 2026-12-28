@@ -34,7 +34,7 @@ try {
   await page.goto(process.argv[2] ?? "http://localhost:5173/")
   await page.waitForFunction(() => Object.keys(localStorage).filter((k) => k.startsWith("niyam:2027")).length === 4)
   await open()
-  assert.equal(await page.$$eval(modal + " p", (ps) => ps.filter((p) => getComputedStyle(p).textIndent !== "0px").length), 3)
+  assert.equal(await page.$$eval(modal + " p", (ps) => ps.filter((p) => getComputedStyle(p).textIndent !== "0px" && getComputedStyle(p).textAlign === "justify").length), 3)
   await page.evaluate(() =>
     [...document.querySelectorAll("button")].find((b) => b.textContent === "આજનું વાંચન પૂર્ણ કર્યું").click(),
   )

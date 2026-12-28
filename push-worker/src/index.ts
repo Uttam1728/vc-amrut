@@ -1,5 +1,5 @@
 // vachanamrut-push — sends the daily reminders (crons in wrangler.toml): 9:00 AM India time the Vachanamrut,
-// 9:05 AM Swamini Vato and Yogi Gita, each to the browsers that turned that book's reminder on.
+// 9:05 AM Swamini Vato, Yogi Gita and Satsang Diksha, each to the browsers that turned that book's reminder on.
 // Today's first quote, picked by the app's own code (web/src/lib/today.ts, lib/vato.ts), so it always matches Today.
 // Subscriptions come from the app via web/functions/api/push.ts, in the shared D1 database.
 import { buildPushHTTPRequest } from "@pushforge/builder"
@@ -7,6 +7,7 @@ import { canonicalQuotes, cleanText, indiaDay, todaysPicks, yogiIndexes } from "
 import groups from "../../web/src/yogi-gita.json"
 import { vachName } from "../../web/src/lib/vach"
 import { type Vat, vatoData } from "../../web/src/lib/vato"
+import { type Card, dikshaData } from "../../web/src/lib/diksha"
 
 type D1 = {
   prepare(sql: string): { bind(...v: unknown[]): { run(): Promise<unknown>; all<T>(): Promise<{ results: T[] }> } }
@@ -15,13 +16,14 @@ type Env = { DB: D1; VAPID_PRIVATE: string; SEND_KEY?: string }
 type Sub = { endpoint: string; p256dh: string; auth: string }
 type Quote = { vachno: number; vach: string; text: string }
 
-const SITE = "https://vachanamrut-amrutbindu.pages.dev"
-type Book = "vach" | "sv" | "yg"
+const SITE = "https://amrutbindu.pages.dev"
+type Book = "vach" | "sv" | "yg" | "sd"
 // Per book: the cron that sends it, the notification title, and the D1 columns (fixed names, never from a request).
 const BOOKS = {
   vach: { cron: "30 3 * * *", title: "આજનું અમૃત બિંદુ 🌅", on: "vach", last: "last_sent", tag: "today" },
   yg: { cron: "35 3 * * *", title: "યોગી ગીતા · આજની પ્રેરણા 🌅", on: "yg", last: "last_sent_yg", tag: "today-yg" },
   sv: { cron: "35 3 * * *", title: "સ્વામીની વાતો · આજની વાત 🌅", on: "sv", last: "last_sent_sv", tag: "today-sv" },
+  sd: { cron: "35 3 * * *", title: "સત્સંગ દીક્ષા · આજનો શ્લોક 🌅", on: "sd", last: "last_sent_sd", tag: "today-sd" },
 } as const
 const indiaDate = (day: number) => new Date(day * 864e5).toISOString().slice(0, 10)
 
@@ -36,18 +38,21 @@ async function todaysMessage(day: number, book: Book) {
     return { web_push: 8030, notification: { title: BOOKS.yg.title, body, navigate: SITE + "/yogi-gita?deck=today", lang: "gu", tag: BOOKS.yg.tag } }
   }
   const get = (file: string) => fetch(`${SITE}/${file}`, { cf: { cacheTtl: 300 } } as RequestInit).then((r) => r.json())
-  const data = book === "sv"
+  const data = book === "sd"
+    ? dikshaData((await get("diksha.json")) as Card[])
+    : book === "sv"
     ? vatoData(((await get("vato.json")) as { vato: Vat[] }).vato).data
     : ((await get("subtopics.json")) as Record<string, { name: string; quotes?: Quote[] }[]>)
   const first = todaysPicks(canonicalQuotes(data), day)[0]
   // Line 1: where it's from and the topic ("વચનામૃત ગઢડા અંત્ય ૨૭ · ભગવાનનો નિશ્ચય" / "સ્વામીની વાતો ૧/૭ · સાધુનો મહિમા"); then the text.
-  const where = `${book === "sv" ? `સ્વામીની વાતો ${first.quote.vach}` : `વચનામૃત ${vachName(first.quote.vach)}`} · ${first.topic}`
+  const name = book === "sd" ? `સત્સંગ દીક્ષા ${first.quote.vach}` : book === "sv" ? `સ્વામીની વાતો ${first.quote.vach}` : `વચનામૃત ${vachName(first.quote.vach)}`
+  const where = `${name} · ${first.topic}`
   const text = cleanText(first.quote.text).trim()
   const room = 200 - where.length // phones show about 4–5 lines; the full quote is one tap away
   const body = `${where}\n${text.length > room ? `${text.slice(0, room - 1).trimEnd()}…` : text}`
   // Declarative Web Push: newer iPhones show this on their own; others hand it to the app's sw.js "push" handler.
   const b = BOOKS[book] // separate tags, so the 9:05 one doesn't replace the 9:00 one
-  return { web_push: 8030, notification: { title: b.title, body, navigate: `${SITE}/#a=today${book === "sv" ? "&b=sv" : ""}`, lang: "gu", tag: b.tag } }
+  return { web_push: 8030, notification: { title: b.title, body, navigate: `${SITE}/#a=today${book === "vach" ? "" : `&b=${book}`}`, lang: "gu", tag: b.tag } }
 }
 
 /** Send one notification to one browser. */
@@ -127,10 +132,10 @@ export default {
     }
     if (event.cron === BOOKS.vach.cron) ctx.waitUntil(pingFeedback(env).then((r) => console.log("feedback ping", JSON.stringify(r))))
   },
-  // For the owner only: /send?key=…[&book=sv] sends now (a test, ignores "already sent today"). Without the key: nothing.
+  // For the owner only: /send?key=…[&book=sv|sd] sends now (a test, ignores "already sent today"). Without the key: nothing.
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url)
     if (url.pathname !== "/send" || !env.SEND_KEY || url.searchParams.get("key") !== env.SEND_KEY) return new Response("Not found", { status: 404 })
-    return Response.json(await sendAll(env, url.searchParams.get("book") === "sv" ? "sv" : "vach", true))
+    return Response.json(await sendAll(env, (["sv", "sd"] as const).find((b) => b === url.searchParams.get("book")) ?? "vach", true))
   },
 }

@@ -11,6 +11,7 @@ import {
   sortAZ,
   titles,
   vatoToData,
+  dikshaToData,
   todays,
 } from "./lib/data"
 import groups from "./yogi-gita.json"
@@ -33,7 +34,7 @@ export function dailyItems() {
   const n = sections[0].length + sections[1].length
   return yogiIndexes(localDay(), n).map(i => ygItems[i])
 }
-const covers = { vach: "/img/sabha.webp", sv: "/img/gunatitanand.webp", yg: "/yogi-cover.webp" }
+const covers = { vach: "/img/sabha.webp", sv: "/img/gunatitanand.webp", yg: "/yogi-cover.webp", sd: "/img/mahant-swami.webp" }
 const coverCache = new Map<Book, Promise<void>>()
 function warmCover(book: Book) {
   const hit = coverCache.get(book)
@@ -57,6 +58,8 @@ async function prepare(book: Book) {
         )
       : book === "sv"
         ? vatoToData(await fetch("/vato.json").then((r) => r.json()))
+      : book === "sd"
+        ? dikshaToData(await fetch("/diksha.json").then((r) => r.json()))
         : await Promise.all(["/subtopics.json", "/vach.json"].map((url) => fetch(url).then((r) => r.json()))).then(
             ([d, t]) => {
               Object.assign(titles, t)
@@ -124,7 +127,8 @@ export async function selectBook(book: Book, home = true) {
 export function initialBook(): Book {
   if (location.pathname === "/yogi-gita") return "yg"
   const hash = new URLSearchParams(location.hash.slice(1))
-  if (hash.get("b") === "sv") return "sv"
+  const b = hash.get("b")
+  if (b === "sv" || b === "sd") return b
   if (location.hash) return "vach"
   return localStorage.activeBook === "yg" ? "yg" : readBook()
 }
@@ -132,6 +136,6 @@ export function boot() {
   const first = initialBook()
   if (first === "yg" && location.pathname === "/") history.replaceState(null, "", "/yogi-gita")
   void selectBook(first, false).then(() => {
-    for (const b of ["sv", "vach", "yg"] as const) void warmCover(b)
+    for (const b of ["sv", "vach", "yg", "sd"] as const) void warmCover(b)
   })
 }

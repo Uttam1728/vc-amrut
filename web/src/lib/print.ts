@@ -2,11 +2,11 @@
 // printing, which JS PDF libraries don't — and it works on phones (iOS: Share → Save to Files; Android: Save as PDF).
 import { readBook } from "@/lib/store"
 
-const bookName = () => (readBook() === "sv" ? "સ્વામીની વાતો" : "વચનામૃત")
-const appName = () => (readBook() === "sv" ? "સ્વામીની વાતો" : "અમૃત બિંદુ")
-const unit = () => (readBook() === "sv" ? "વાતો" : "અમૃત બિંદુ")
+const bookName = () => ({ vach: "વચનામૃત", sv: "સ્વામીની વાતો", sd: "સત્સંગ દીક્ષા" })[readBook()]
+const appName = () => ({ vach: "અમૃત બિંદુ", sv: "સ્વામીની વાતો", sd: "સત્સંગ દીક્ષા" })[readBook()]
+const unit = () => ({ vach: "અમૃત બિંદુ", sv: "વાતો", sd: "કાર્ડ" })[readBook()]
 
-export type PrintQuote = { reference: string; title?: string; where?: string; text: string }
+export type PrintQuote = { reference: string; title?: string; where?: string; text: string; shlok?: string }
 export type PrintSection = { name?: string; quotes: PrintQuote[] }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
@@ -30,7 +30,7 @@ export function printPdf({ title, subtitle, sections, site }: { title: string; s
           <article>
             <p class="pr-ref"><span class="pr-n">${k + 1}.</span> ${esc(q.reference)}${q.title ? ` <span class="pr-title">· ${esc(q.title)}</span>` : ""}</p>
             ${q.where ? `<p class="pr-where">${esc(q.where)}</p>` : ""}
-            <blockquote>${esc(q.text)}</blockquote>
+            <blockquote>${q.shlok ? `<p class="pr-shlok">${esc(q.shlok).replace(/\n/g, "<br>")}</p>` : ""}${esc(q.text)}</blockquote>
           </article>`).join("")}
       </section>`).join("")}
     <footer>${esc(site)}</footer>`
@@ -110,18 +110,20 @@ export async function pdfFile({ title, subtitle, sections, site }: { title: stri
     if (s.name) { await room(140); y += 54; text(s.name, `600 34px ${SERIF}`, INK); y += 14 }
     for (const [k, q] of s.quotes.entries()) {
       ctx.font = `500 30px ${SERIF}`
-      const lines = wrapLines(ctx, q.text, PW - 2 * M - 30)
+      const verse = q.shlok?.split("\n").flatMap((l) => wrapLines(ctx, l, PW - 2 * M - 30)) ?? []
+      const lines = [...verse, ...wrapLines(ctx, q.text, PW - 2 * M - 30)]
       await room(46 + (q.where ? 34 : 0) + Math.min(lines.length, 3) * 52) // keep the heading with its first lines
       y += 46
       text(`${k + 1}. ${q.reference}`, `600 26px ${SANS}`, SAFFRON)
       if (q.title) { const w = ctx.measureText(`${k + 1}. ${q.reference}`).width; text(` · ${q.title}`, `400 24px ${SANS}`, SOFT, M + w) }
       if (q.where) { y += 34; text(q.where, `400 22px ${SANS}`, SOFT) }
       y += 12
-      for (const l of lines) {
+      for (const [i, l] of lines.entries()) {
+        if (verse.length && i === verse.length) y += 12
         if (y + 52 > bottom) await newPage()
         y += 52
         ctx.fillStyle = "#f1d7b8"; ctx.fillRect(M, y - 38, 4, 52) // the quote's side rule
-        text(l, `500 30px ${SERIF}`, INK, M + 30)
+        text(l, `500 30px ${SERIF}`, i < verse.length ? SAFFRON : INK, M + 30)
       }
       y += 18
     }

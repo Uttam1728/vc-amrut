@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { pdfFile, printPdf, sharePdf, wantsPdfFile } from "@/lib/print"
 import { quoteCode } from "@/lib/quoteLinks"
 import { type Item, type Route, type BookId, reorderList, reorderSaved, linkTo, nav, quoteKey } from "@/lib/store"
-import { type Section, TODAY, FAV, SAVED, ALL, VACHS, isPrakaran, vachNo, vachLabel, setLastVach, refName, titles, vachUrl, sectionCount, useDesktop, L } from "@/lib/data"
+import { type Section, TODAY, FAV, SAVED, ALL, VACHS, isPrakaran, vachNo, vachLabel, setLastVach, refName, titles, vachUrl, sectionCount, useDesktop, isSD, L, parts, prakaranRoute } from "@/lib/data"
 import { HeaderButtons } from "@/features/nav"
 import { Picker, SheetPicker } from "@/features/pickers"
 import { QuoteCard } from "@/features/quote-card"
@@ -38,7 +38,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
   const meta =
     title === TODAY ? new Date().toLocaleDateString("gu-IN-u-nu-gujr", { day: "numeric", month: "long", year: "numeric" })
     : vno ? (chapter ? `${allCount} ${L().unit}` : `${vachTitle} · ${sections.length} વિષય · ${allCount} ${L().unit}`)
-    : `${sections.length} ${L().sub} · ${sectionCount(sections)} ${L().unit}`
+    : `${sections.length === 1 && isSD(sections[0].items?.[0]?.quote.vachno ?? 0) ? sections[0].name : `${sections.length} ${L().sub}`} · ${sectionCount(sections)} ${L().unit}`
   const subLabel = title === SAVED ? "યાદી" : vno ? "વિષય" : L().sub
   // the line under the reference on each card, same on phone and desktop: what the picker doesn't already say
   const cardLabel = (it: Item) =>
@@ -53,7 +53,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
 
   const empty =
     title === SAVED && !sections.length && savedFilter?.[0] !== "all" && savedFilter?.[0] !== undefined ? (
-      <Empty>{savedFilter[0] === "sv" ? "સ્વામીની વાતો" : "વચનામૃત"}માંથી હજી કંઈ સાચવ્યું નથી. બીજા ગ્રંથમાં સાચવેલાં જોવા ઉપર “બધાં” દબાવો.</Empty>
+      <Empty>{BOOK_NAMES[savedFilter[0]]}માંથી હજી કંઈ સાચવ્યું નથી. બીજા ગ્રંથમાં સાચવેલાં જોવા ઉપર “બધાં” દબાવો.</Empty>
     ) : title === SAVED && !sections.length ? (
       <Empty>
         હજી કંઈ સાચવ્યું નથી. {L().one} પર <Heart className="inline size-4 align-[-2px]" /> દબાવો (કે કાર્ડ પર બે વાર ટૅપ કરો), અથવા{" "}
@@ -77,6 +77,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
           title: titles[it.quote.vachno],
           where: title === SAVED || title === TODAY || vno ? `${it.topic} › ${it.sub}` : undefined,
           text: it.quote.text,
+          shlok: it.quote.shlok,
         })),
       })),
     }
@@ -92,6 +93,8 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
           <p className="truncate text-base font-semibold tracking-tight">
             {L().today} <span className="font-normal text-muted-foreground">· {new Date().toLocaleDateString("gu-IN-u-nu-gujr", { day: "numeric", month: "long" })}</span>
           </p>
+        ) : chapter && isSD(vno) ? (
+          <SheetPicker asTitle label="શ્લોક" items={parts().map(([n]) => n)} value={heading} onChange={(n) => nav({ t: prakaranRoute(parts().find(([x]) => x === n)![1]) })} count={() => null} />
         ) : vno ? (
           <div className="flex min-w-0 items-center"><p className="min-w-0 truncate text-base font-semibold tracking-tight">
             {chapter ? heading : vachFull} {!chapter && <span className="font-normal text-muted-foreground">· {vachTitle}</span>}
@@ -262,11 +265,13 @@ function PdfButton({ onExport, labelled }: { onExport: () => Promise<void | File
   )
 }
 
-/** Saved: બધાં / વચનામૃત / સ્વામીની વાતો — starts on the book you're in; only changes this list. */
+const BOOK_NAMES = { vach: "વચનામૃત", sv: "સ્વામીની વાતો", sd: "સત્સંગ દીક્ષા" }
+
+/** Saved: બધાં / વચનામૃત / સ્વામીની વાતો / સત્સંગ દીક્ષા — starts on the book you're in; only changes this list. */
 function SavedFilter({ value: [on, set] }: { value: [BookId | "all", (b: BookId | "all") => void] }) {
-  const opts = [["all", "બધાં"], ["vach", "વચનામૃત"], ["sv", "સ્વામીની વાતો"]] as const
+  const opts = [["all", "બધાં"], ...Object.entries(BOOK_NAMES)] as [BookId | "all", string][]
   return (
-    <div role="radiogroup" aria-label="ગ્રંથ · Book" className="saved-filter flex rounded-full bg-muted p-1 text-sm">
+    <div role="radiogroup" aria-label="ગ્રંથ · Book" className="saved-filter flex overflow-x-auto rounded-full bg-muted p-1 text-sm">
       {opts.map(([b, label]) => (
         <button key={b} role="radio" aria-checked={on === b} onClick={() => (set(b), nav({ t: SAVED }, true))}
           className={cn("press flex-1 rounded-full px-3 py-1.5 whitespace-nowrap transition-colors duration-150",

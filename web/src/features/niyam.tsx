@@ -218,7 +218,7 @@ function Reader({ index, byVach, done, toggle }: { index: number; byVach: ByVach
           {rows ? (
             <>
               {rows.map((p, i) => (
-                <p key={i} className="mb-5 text-justify [overflow-wrap:anywhere] font-serif text-[length:var(--qs)] leading-[1.85] whitespace-pre-line">
+                <p key={i} className="mb-5 indent-[2em] text-justify [overflow-wrap:anywhere] font-serif text-[length:var(--qs)] leading-[1.85] whitespace-pre-line">
                   {p}
                 </p>
               ))}

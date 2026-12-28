@@ -28,7 +28,7 @@ export function splitAt(text: string, q: string): string[] {
   return [...out, text.slice(from)]
 }
 
-type Q = { text: string }
+type Q = { text: string; shlok?: string }
 type Topics<T extends Q> = Record<string, { name: string; quotes?: T[] }[]>
 export type Found<T> = {
   topics: string[]
@@ -48,7 +48,7 @@ export function search<T extends Q>(data: Topics<T>, q: string, key: (quote: T) 
         subs.push([score(s.name), { topic, sub: s.name }])
         const about = score(topic) > 1 || score(s.name) > 1
         for (const quote of s.quotes ?? []) {
-          let n = scoreText(quote.text)
+          let n = Math.max(scoreText(quote.text), quote.shlok ? scoreText(quote.shlok) : 0)
           if (!n) continue
           if (n === 3 && about) n = 4
           const hit = hits.get(key(quote)), where = `${topic} › ${s.name}`

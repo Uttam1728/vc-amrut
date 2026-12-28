@@ -12,8 +12,8 @@ import { cn } from "@/lib/utils"
 import { NoGlass } from "@/components/glass"
 import { splitAt } from "@/lib/search"
 import { quoteCards } from "@/lib/shareCard"
-import { type Item, createList, deleteList, inList, linkTo, isSaved, quoteKey, shareTargets, shareNote, toggleInList, toggleSaved, useLists, useSaved } from "@/lib/store"
-import { guDigits, FAV, vachRoute, refName, titles, vachUrl, isSV } from "@/lib/data"
+import { type Item, createList, deleteList, inList, linkTo, isSaved, bookOf, quoteKey, shareTargets, shareNote, toggleInList, toggleSaved, useLists, useSaved } from "@/lib/store"
+import { guDigits, FAV, vachRoute, refName, titles, vachUrl } from "@/lib/data"
 
 /** Which Vachanamrut a quote is from — shown on top of every card; tap to read it in full. */
 export function VachRef({ item, sub }: { item: Item; sub?: string }) {
@@ -59,6 +59,7 @@ export function QuoteCard({ id, item, url, flash, where, q }: { id?: string; ite
     >
       {item.quote.vachno<=-501 && <VachRef item={item} />}
       <blockquote className="font-serif text-(length:--qs) leading-[1.95] text-card-foreground">
+        {item.quote.shlok && <Shlok text={item.quote.shlok} q={q} />}
         {item.quote.vachno<=-501?<button onClick={()=>window.dispatchEvent(new CustomEvent("letter",{detail:item.quote.no}))}><img src={"/yogi-pages/"+item.quote.no+".webp"} alt={item.quote.text}/></button>:q ? <Highlight text={item.quote.text} q={q} /> : item.quote.text}
       </blockquote>
       {item.quote.vachno> -501 && <div className="mt-2"><VachRef item={item} sub={where?.join("  ·  ")} /></div>}
@@ -140,12 +141,12 @@ export function QuoteActions({ item, url, advance }: { item: Item; url: string; 
         </motion.span>
       </Button>
       <ListMenu item={item} />
-      {item.quote.vachno<=-501?<LetterShare n={item.quote.no}/>:<ShareMenu key={quoteKey(item.quote)} item={item} url={url} onReport={() => setReport(true)} />}
-      <ReadButton key={quoteKey(item.quote)} item={item} advance={advance} />
+      {item.quote.vachno<=-501?<LetterShare n={item.quote.no}/>:<ShareMenu key={"share:" + quoteKey(item.quote)} item={item} url={url} onReport={() => setReport(true)} />}
+      <ReadButton key={"read:" + quoteKey(item.quote)} item={item} advance={advance} />
       <FeedbackSheet open={report} onOpenChange={setReport} item={item} />
       <span className="flex-1" />
-      {/* a Swamini Vato card already holds the whole vat */}
-      {item.quote.vachno > -501 && !isSV(item.quote.vachno) && <Badge
+      {/* a Swamini Vato or Satsang Diksha card already holds the whole text */}
+      {item.quote.vachno > -501 && bookOf(item.quote.vachno) === "vach" && <Badge
         variant="outline"
         render={<a href={vachUrl(item.quote.vachno)} target={item.quote.vachno<0?"_self":"_blank"} rel={item.quote.vachno<0?undefined:"noreferrer"} />}
         className="press h-7 gap-1 px-2.5 font-normal text-muted-foreground hover:text-foreground"
@@ -194,18 +195,18 @@ export function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: s
     return () => clearTimeout(t)
   }, [done])
 
-  const yg=item.quote.vachno<0, sv = isSV(item.quote.vachno)
-  // The link opens the quote's own book, not the one on screen: Saved's "બધાં" and lists mix both books.
+  const yg=item.quote.vachno<0, book = yg ? "yg" : bookOf(item.quote.vachno)
+  // The link opens the quote's own book, not the one on screen: Saved's "બધાં" and lists mix the books.
   const url = (() => {
     if (yg) return location.origin + "/yogi-gita?deck=" + item.quote.vach.split("-")[0] + "&n=" + (item.quote.no - 1)
     const u = new URL(viewUrl), p = new URLSearchParams(u.hash.slice(1))
-    if (sv) p.set("b", "sv")
+    if (book !== "vach") p.set("b", book)
     else p.delete("b")
     u.hash = p.toString()
     return u.href
   })()
   const cards = () => quoteCards(item).then(result => result.files)
-  const name = yg ? "yogi-gita-"+item.quote.vach : sv ? `swamini-vato-${item.quote.vachno}` : `vachanamrut-${item.quote.vachno}`
+  const name = yg ? "yogi-gita-"+item.quote.vach : book === "sd" ? `satsang-diksha-${item.quote.no}` : book === "sv" ? `swamini-vato-${item.quote.vachno}` : `vachanamrut-${item.quote.vachno}`
   // Draw the picture as soon as the menu opens: Safari only allows the share sheet right after a tap,
   // so it must be ready by the time WhatsApp/Telegram/X is tapped.
   const ready = useRef<Promise<Blob[]> | null>(null)
@@ -238,7 +239,7 @@ export function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: s
     if (canShareFiles) {
       // Phones: picture + note go through the share sheet (apps can't be opened with a picture directly).
       // Some apps (WhatsApp on iPhone) drop the text when a picture is attached — keep it on the clipboard too.
-      const note = `${shareNote(item.topic, sv, yg)} ${url}`
+      const note = `${shareNote(item.topic, book)} ${url}`
       navigator.clipboard?.writeText(note).catch(() => {})
       const all = await (ready.current ??= cards())
       const files = all.map((b, k) => new File([b], all.length > 1 ? `${name}-${k + 1}.jpg` : `${name}.jpg`, { type: "image/jpeg" }))
@@ -261,7 +262,7 @@ export function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: s
       </PopoverTrigger>
       <PopoverContent align="start" side="top" initialFocus={false} className="action-panel w-64 gap-0 p-2">
         <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">ચિત્ર સાથે મોકલો{!yg && " · Share as picture"}</p>
-        {Object.entries(shareTargets(item.topic, url, sv, yg)).map(([app, href]) => {
+        {Object.entries(shareTargets(item.topic, url, book)).map(([app, href]) => {
           const [bg, icon] = brand[app as keyof typeof brand]
           return (
             <button key={app} className={menuRow} onClick={() => sendTo(href)}>
@@ -426,6 +427,15 @@ function ListMenu({ item }: { item: Item }) {
         </form>
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** Satsang Diksha's Sanskrit verse above its meaning. Each verse line stays whole where the card allows; see .shlok in reading.css. */
+export function Shlok({ text, q }: { text: string; q?: string }) {
+  return (
+    <div className="shlok-box">
+      <p className="shlok">{text.split("\n").map((line, i) => <span key={i}>{q ? <Highlight text={line} q={q} /> : line}</span>)}</p>
+    </div>
   )
 }
 

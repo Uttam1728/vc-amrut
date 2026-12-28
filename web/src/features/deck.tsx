@@ -6,7 +6,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from 
 import { cn } from "@/lib/utils"
 import { Glassy } from "@/components/glass"
 import { type Item, isSaved, quoteKey, toggleSaved, useTextSize } from "@/lib/store"
-import { VachRef, QuoteActions } from "@/features/quote-card"
+import { VachRef, QuoteActions, Shlok } from "@/features/quote-card"
 import { L } from "@/lib/data"
 
 /**
@@ -400,35 +400,31 @@ function Passage({item}: {item:Item}) {
     if (!el || !body) return
     function measure() {
       if (!el || !body || !el.isConnected || !el.clientHeight) return
-      // Include the reference in the measured height. Keep the chosen size
-      // independent of the reader's A+/A- offset so that every step works.
+      // Same rule for every book: the largest text (34 → 17px) that fills at most 85% of the card, reference
+      // included. The reader's A+/A− multiplies that choice, so every step changes it; what no longer fits scrolls.
       const offset = el.scrollTop
-      const root = parseFloat(getComputedStyle(document.documentElement).fontSize)
-      const base = 1.125 * root
-      const target = el.clientHeight * .7
-      let low = Math.ceil(base * 2)
-      let high = Math.floor(Math.min(root * 2.125, el.clientWidth / 8) * 2)
-      let chosen = base
-      let distance = Infinity
-      const sample = (px: number) => {
-        body.style.fontSize = px + "px"
-        const height = body.offsetHeight
-        const delta = Math.abs(height - target)
-        if (height <= el.clientHeight && delta < distance) {
-          distance = delta
-          chosen = px
-        }
-        return height
+      const ts = parseFloat(getComputedStyle(body).getPropertyValue("--ts")) || 1
+      // Satsang Diksha's verse grows along (15 → 22px), but never wider than its longest line allows.
+      const verse = body.querySelector<HTMLElement>(".shlok")
+      let fits = 0
+      if (verse) {
+        verse.style.fontSize = "100px"
+        verse.style.width = "max-content"
+        fits = (verse.parentElement!.clientWidth - 2) / (verse.offsetWidth / 100) // the longest line, in em
+        verse.style.width = ""
       }
-      if (sample(base) < target) {
-        while (low <= high) {
-          const mid = Math.floor((low + high) / 2)
-          if (sample(mid / 2) < target) low = mid + 1
-          else high = mid - 1
-        }
+      const height = (px: number, by = 1) => {
+        body.style.fontSize = `${Math.min(px * by, el.clientWidth / 8)}px`
+        if (verse) verse.style.fontSize = `${Math.max(15 * by, Math.min(22 * by, px * by, fits))}px`
+        return body.offsetHeight
       }
-      body.style.fontSize = "calc(var(--qs) + " + (chosen - base) + "px)"
-      el.classList.toggle("scrolling-passage",body.offsetHeight > el.clientHeight + 1)
+      let low = 34, high = Math.floor(Math.min(34, el.clientWidth / 10) * 2) // in half pixels
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2)
+        if (height(mid / 2) <= el.clientHeight * 0.85) low = mid
+        else high = mid - 1
+      }
+      el.classList.toggle("scrolling-passage", height(low / 2, ts) > el.clientHeight + 1)
       el.scrollTop = offset
     }
     measure()
@@ -439,6 +435,6 @@ function Passage({item}: {item:Item}) {
       observer.disconnect()
       document.fonts.removeEventListener("loadingdone",measure)
     }
-  }, [item.quote.text, textSize])
-  return <div className="passage" ref={ref}><div>{item.quote.text}</div><VachRef item={item}/></div>
+  }, [item.quote.text, item.quote.shlok, textSize])
+  return <div className="passage" ref={ref}>{item.quote.shlok && <Shlok text={item.quote.shlok} />}<div className={cn("meaning", item.quote.shlok && "whitespace-pre-line")}>{item.quote.text}</div><VachRef item={item}/></div>
 }

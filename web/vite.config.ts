@@ -25,7 +25,7 @@ function precacheList(): Plugin {
       // Keep plain JSON for the initial visit and browsers without native decompression.
       // Generate the alternatives after walking dist so only one copy is cached.
       // Use .bin because servers may decode .gz before it reaches Cache Storage.
-      for (const name of ['subtopics.json', 'vato.json']) {
+      for (const name of ['subtopics.json', 'vato.json', 'diksha.json']) {
         const file = path.join(dist, name)
         writeFileSync(file + '.bin', gzipSync(readFileSync(file), { level: 9 }))
       }

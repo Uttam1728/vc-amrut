@@ -300,11 +300,12 @@
   #print-root .pr-title { color: #6b625a; font-weight: 400; }
   #print-root .pr-where { color: #6b625a; margin: 1pt 0 0; }
   #print-root blockquote { font-family: var(--font-serif); font-size: 12.5pt; line-height: 1.75; margin: 3pt 0 0; }
+  #print-root .pr-shlok { color: #b8651d; margin: 0 0 4pt; }
   #print-root footer { color: #8a8178; margin-top: 18pt; text-align: center; }
 }
 .newhome{--accent:var(--saffron)}
 .dark .newhome[data-edition=yg]{--accent:#a3d6f9}
-.dark .newhome[data-edition=sv]{--accent:#ffcf7b}
+.dark .newhome:is([data-edition=sv],[data-edition=sd]){--accent:#ffcf7b}
 .daycard{background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 15%,var(--card)),var(--card) 86%);color:var(--accent)}
 .daycard button{cursor:pointer}
 .newhome header h1{font-family:"Noto Serif Gujarati Variable",serif;font-weight:700;font-size:32px}

@@ -41,7 +41,7 @@ export function Transfer(){
   const [pending,setPending]=useState<Record<string,string>>()
   const [done,setDone]=useState(false)
   const empty=source&&!installed&&!mode&&!localStorage.getItem("admin")&&!(Object.keys(data).some(k=>!["activeBook","book"].includes(k)&&data[k]!=="[]")||
-    localStorage.book==="sv"||localStorage.activeBook==="yg"||localStorage.getItem("reminderBooks")?.match(/vach|sv|yg/))
+    ["sv","sd"].includes(localStorage.book)||localStorage.activeBook==="yg"||localStorage.getItem("reminderBooks")?.match(/vach|sv|yg|sd/))
   function later(){
     if(source)skip()
     history.replaceState(null,"",dest)

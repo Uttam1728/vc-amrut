@@ -12,7 +12,7 @@ const pp = require("puppeteer-core")
         const { load } = await import("/src/library.ts")
         const ctx = await shareMeasure()
         const result = {}
-        for (const book of ["yg", "vach", "sv"]) {
+        for (const book of ["yg", "vach", "sv", "sd"]) {
           const { unique, data } = await load(book)
           if (book === "sv")
             for (const topic of Object.keys(data)) {
@@ -39,7 +39,7 @@ const pp = require("puppeteer-core")
                 Math.ceil(lengths.reduce((a,b) => a+b, 0) / 15) !== pages.length) throw Error("balance " + quote.vach)
             for (const p of pages) {
               if (!p.lines.length || p.lines.length > 15 || p.lineHeight !== step ||
-                  p.referenceY !== 713 + (p.lines.length - 1) * step + 105 ||
+                  p.referenceY !== p.textY + (p.lines.length - 1) * step + 105 ||
                   p.height !== Math.ceil(p.brandY + 70)) throw Error("overflow " + quote.vach)
               for (const line of p.lines) {
                 const m = ctx.measureText(line)

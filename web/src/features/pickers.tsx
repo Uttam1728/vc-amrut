@@ -62,8 +62,11 @@ export function SheetPicker({ label, items, value, onChange, count, asTitle }: P
     <div className="min-w-0 flex-1">
       <Drawer open={open} onOpenChange={(o) => (setOpen(o), o || setQ(""))} showSwipeHandle>
         {asTitle ? (
-          <DrawerTrigger aria-label={label} className="glass press flex h-11 max-w-full min-w-0 items-center gap-1.5 rounded-2xl pr-3 pl-4 text-left outline-none">
-            <span className="truncate text-[0.9375rem] font-semibold tracking-tight">{value === TODAY ? L().today : value.split(" · ")[0]}</span>
+          <DrawerTrigger aria-label={label} className="glass press flex min-h-11 max-w-full py-1 min-w-0 items-center gap-1.5 rounded-2xl pr-3 pl-4 text-left outline-none">
+            {value.startsWith("શ્લોક ") ? (
+              // A shlok range must stay readable: on narrow screens it takes a second line instead of being cut.
+              <span className="text-[0.9375rem] leading-tight font-semibold tracking-tight">શ્લોક <span className="whitespace-nowrap">{value.slice(6)}</span></span>
+            ) : <span className="truncate text-[0.9375rem] font-semibold tracking-tight">{value === TODAY ? L().today : value.split(" · ")[0]}</span>}
             <ChevronDown className="size-4 shrink-0 text-saffron" />
           </DrawerTrigger>
         ) : (

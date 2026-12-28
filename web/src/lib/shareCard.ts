@@ -1,5 +1,5 @@
 import type { Item } from "./store"
-import { isSV, refName, titles, vachName } from "./data"
+import { isSD, isSV, refName, titles, vachName } from "./data"
 import { yogiPortrait } from "./portraitShare"
 import { guDigits } from "./vato"
 
@@ -47,12 +47,18 @@ export function shareLayout(ctx: CanvasRenderingContext2D, { quote }: Item) {
   const count = Math.max(1, Math.ceil(wrapped.length / maxLines))
   const base = Math.floor(wrapped.length / count)
   const extra = wrapped.length % count
+  // Satsang Diksha: the Sanskrit verse sits above the meaning on the first part, sized so every line stays whole.
+  const verse = quote.shlok?.split("\n") ?? []
+  ctx.font = bodyFont(46)
+  const verseSize = verse.length ? Math.min(46, Math.floor((46 * bodyWidth) / Math.max(...verse.map((l) => ctx.measureText(l).width)))) : 0
   return Array.from({ length: count }, (_, i) => {
     const start = i * base + Math.min(i, extra)
     const lines = wrapped.slice(start, start + base + Number(i < extra))
-    const referenceY = 713 + (lines.length - 1) * lineHeight + 105
+    const shlok = i ? [] : verse
+    const textY = 713 + (shlok.length ? shlok.length * verseSize * 1.6 + 70 : 0) // the meaning starts below the verse
+    const referenceY = textY + (lines.length - 1) * lineHeight + 105
     const brandY = referenceY + caption.length * 54 + 84
-    return { lines, body, lineHeight, referenceY, brandY, caption, height: Math.ceil(brandY + 70) }
+    return { lines, body, lineHeight, shlok, verseSize, textY, referenceY, brandY, caption, height: Math.ceil(brandY + 70) }
   })
 }
 
@@ -68,13 +74,14 @@ export function shareTopic(ctx: CanvasRenderingContext2D, topic: string) {
   return { labels: [lines[0], lines.slice(1).join(" ")], size: 32 }
 }
 
-function makePortrait(photo: HTMLImageElement, sv: boolean) {
+function makePortrait(photo: HTMLImageElement, sv: boolean, sd: boolean) {
   const canvas = Object.assign(document.createElement("canvas"), { width: 551, height: 529 })
   const c = canvas.getContext("2d")!
-  if (!sv) c.drawImage(photo, 0, 0, 551, 529)
+  if (sd) c.drawImage(photo, 560, 0, 640, 615, 0, 0, 551, 529) // head and shoulders of the wide photo
+  else if (!sv) c.drawImage(photo, 0, 0, 551, 529)
   else c.drawImage(photo, -248, 0, 1052, (1052 * photo.height) / photo.width)
   c.globalCompositeOperation = "destination-in"
-  const bottom = c.createLinearGradient(0, sv ? 296 : 350, 0, 525)
+  const bottom = c.createLinearGradient(0, sv || sd ? 296 : 350, 0, 525)
   bottom.addColorStop(0, "#000")
   bottom.addColorStop(1, "transparent")
   const sides = c.createLinearGradient(0, 0, 551, 0)
@@ -82,7 +89,10 @@ function makePortrait(photo: HTMLImageElement, sv: boolean) {
   sides.addColorStop(0.19, "#000")
   sides.addColorStop(0.85, "#000")
   sides.addColorStop(1, "transparent")
-  for (const mask of sv ? [bottom, sides] : [bottom]) {
+  const top = c.createLinearGradient(0, 0, 0, 120) // the wide photo has a light backdrop: no hard top edge
+  top.addColorStop(0, "transparent")
+  top.addColorStop(1, "#000")
+  for (const mask of sd ? [bottom, sides, top] : sv ? [bottom, sides] : [bottom]) {
     c.fillStyle = mask
     c.fillRect(0, 0, 551, 529)
   }
@@ -92,24 +102,27 @@ function makePortrait(photo: HTMLImageElement, sv: boolean) {
 export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = "image/jpeg", firstOnly = false) {
   const q = item.quote
   const yg = q.vachno < 0,
-    sv = isSV(q.vachno)
+    sv = isSV(q.vachno),
+    sd = isSD(q.vachno)
   const photo = new Image()
-  photo.src = yg ? "/yogi-cover.webp" : sv ? "/img/gunatitanand-cut.webp" : "/img/maharaj-cut.webp"
+  photo.src = yg ? "/yogi-cover.webp" : sd ? "/img/mahant-swami.webp" : sv ? "/img/gunatitanand-cut.webp" : "/img/maharaj-cut.webp"
   const [measure] = await Promise.all([shareMeasure(), photo.decode()])
   const pages = shareLayout(measure, item)
-  const portrait = yg ? yogiPortrait(photo) : makePortrait(photo, sv)
+  const portrait = yg ? yogiPortrait(photo) : makePortrait(photo, sv, sd)
   const reference = yg
     ? q.vach === "4-0"
       ? "પ્રમુખસ્વામી મહારાજ"
       : "બ્રહ્મસ્વરૂપ યોગીજી મહારાજ"
-    : sv
-      ? q.vach
-      : vachName(q.vach)
+    : sd
+      ? `શ્લોક ${q.vach}`
+      : sv
+        ? q.vach
+        : vachName(q.vach)
   const files: Blob[] = []
   // Reuse one full-size canvas, even for the longest quotes.
   const canvas = Object.assign(document.createElement("canvas"), { width })
   const c = canvas.getContext("2d")!
-  for (const [i, { height, lines, body, lineHeight, referenceY, brandY, caption }] of pages.entries()) {
+  for (const [i, { height, lines, body, lineHeight, shlok, verseSize, textY, referenceY, brandY, caption }] of pages.entries()) {
     canvas.height = height
     if (yg) {
       c.fillStyle = "#101d2c"
@@ -117,7 +130,7 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
       c.drawImage(portrait, 421, 0)
     } else {
       const glow = c.createRadialGradient(281, 248, 0, 281, 248, 780)
-      if (sv) {
+      if (sv || sd) {
         glow.addColorStop(0, "#995323")
         glow.addColorStop(0.41, "#572912")
         glow.addColorStop(0.73, "#2a160f")
@@ -128,17 +141,18 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
       }
       c.fillStyle = glow
       c.fillRect(0, 0, width, height)
-      c.drawImage(portrait, sv ? 32 : 43, sv ? 76 : 65)
+      c.drawImage(portrait, sd ? 497 : sv ? 32 : 43, sv || sd ? 76 : 65) // Satsang Diksha: photo right, he faces the words
     }
     c.strokeStyle = "#ecb56a65"
     c.lineWidth = 2
     c.beginPath()
     c.roundRect(30, 30, width - 60, height - 60, 28)
     c.stroke()
-    c.textAlign = yg ? "left" : "right"
+    const left = yg || sd
+    c.textAlign = left ? "left" : "right"
     c.fillStyle = gold
-    c.font = sv ? title : `700 90px ${serif}`
-    c.fillText(yg ? "યોગી ગીતા" : sv ? "સ્વામીની વાતો" : "વચનામૃત", yg ? 86 : 1004, yg ? 221 : sv ? 260 : 242, 488)
+    c.font = sv || sd ? title : `700 90px ${serif}`
+    c.fillText(yg ? "યોગી ગીતા" : sd ? "સત્સંગ દીક્ષા" : sv ? "સ્વામીની વાતો" : "વચનામૃત", left ? 86 : 1004, yg ? 221 : sv || sd ? 260 : 242, 488)
     c.fillStyle = "#fff1da"
     if (yg) {
       c.font = `500 46px ${sans}`
@@ -150,9 +164,9 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
         305,
         410,
       )
-    } else if (sv) {
+    } else if (sv || sd) {
       const { labels, size } = shareTopic(c, item.topic)
-      labels.forEach((s, k) => c.fillText(s, 1004, 348 + k * size * 1.32, 454))
+      labels.forEach((s, k) => c.fillText(s, left ? 86 : 1004, 348 + k * size * 1.32, 454))
     } else {
       c.font = `600 51px ${sans}`
       c.fillText(item.topic, 1004, 320, 454)
@@ -163,12 +177,22 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
     }
     c.font = "bold 194px Georgia, serif"
     c.fillStyle = gold
-    c.fillText("“", yg ? 82 : 1004, yg ? 594 : sv ? 590 : 620)
+    c.fillText("“", left ? 82 : 1004, yg ? 594 : sv || sd ? 590 : 620)
     c.textAlign = "left"
     c.fillStyle = "#fff4e5"
+    if (shlok.length) {
+      c.fillStyle = gold
+      c.font = bodyFont(verseSize)
+      shlok.forEach((s, k) => c.fillText(s, margin, 713 + k * verseSize * 1.6, bodyWidth))
+      c.beginPath()
+      c.moveTo(margin, textY - 82)
+      c.lineTo(width - margin, textY - 82)
+      c.stroke()
+      c.fillStyle = "#fff4e5"
+    }
     c.font = body
     // maxWidth fits an exceptional unbroken word without splitting Gujarati clusters.
-    lines.forEach((s, k) => c.fillText(s, margin, 713 + k * lineHeight, bodyWidth))
+    lines.forEach((s, k) => c.fillText(s, margin, textY + k * lineHeight, bodyWidth))
     c.fillStyle = gold
     c.font = `600 46px ${sans}`
     c.fillText(reference, margin, referenceY, pages.length > 1 ? 610 : bodyWidth)
@@ -176,7 +200,7 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
     c.font = `500 43px ${sans}`
     c.textAlign = "right"
     if (pages.length > 1) c.fillText(`ભાગ ${guDigits(i + 1)} / ${guDigits(pages.length)}`, width - margin, referenceY, 280)
-    else if (sv) c.fillText("ગુણાતીતાનંદ સ્વામી", width - margin, referenceY, 450)
+    else if (sv || sd) c.fillText(sd ? "મહંત સ્વામી મહારાજ" : "ગુણાતીતાનંદ સ્વામી", width - margin, referenceY, 450)
     c.textAlign = "left"
     c.font = `400 40px ${sans}`
     caption.forEach((s, k) => c.fillText(s, margin, referenceY + 58 + k * 54, bodyWidth))

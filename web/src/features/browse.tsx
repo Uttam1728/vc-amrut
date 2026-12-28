@@ -7,6 +7,7 @@ import { GlassTile } from "@/components/glass"
 import { matches } from "@/lib/translit"
 import { toggleFavVach, useFavVachs, linkTo, useGlass, readBook } from "@/lib/store"
 import { guDigits, type Data, SAVED_VACHS, parts, asciiDigits, prakaranRoute, vachLabel, shortCode, lastVach, type ByVach, vachCount, titles, total, images, L, SV_OTHER } from "@/lib/data"
+import { SD_BASE, SD_GROUPS } from "@/lib/diksha"
 import {ReaderBack} from "./reader-back"
 import { HeaderButtons } from "@/features/nav"
 import { SearchInput } from "@/features/home"
@@ -47,7 +48,8 @@ const SV_GROUPS: [string, string[]][] = [
  * Tapping a tab scrolls to its group; scrolling moves the saffron pill. A topic pill opens that topic with all subtopics.
  */
 export function TopicsPage({ data }: { data: Data }) {
-  const GROUPS = readBook() === "sv" ? SV_GROUPS : TOPIC_GROUPS
+  const sd = readBook() === "sd"
+  const GROUPS = { vach: TOPIC_GROUPS, sv: SV_GROUPS, sd: SD_GROUPS }[readBook()]
   const placed = new Set(GROUPS.flatMap(([, ts]) => ts))
   // Swamini Vato: part 2's kalash (except the three named exactly like a part-1 topic) gather here; Vachanamrut: a safety net
   const others = Object.keys(data).filter((t) => !placed.has(t))
@@ -62,7 +64,7 @@ export function TopicsPage({ data }: { data: Data }) {
         <a href={linkTo({ t })} className={TILE}>
           <span className="flex justify-between gap-1 text-base leading-snug font-semibold">{t}<ChevronRight className="shrink-0 text-saffron" size={16}/></span>
           <span className="topic-count text-xs leading-relaxed text-muted-foreground tabular-nums">
-            {guDigits(data[t].length)} {L().sub} · {guDigits(total(data[t]))} {L().unit}
+            {!sd && <>{guDigits(data[t].length)} {L().sub} · </>}{guDigits(total(data[t]))} {L().unit}
           </span>
         </a>
         </GlassTile>
@@ -83,11 +85,15 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
     const id = requestAnimationFrame(() => document.getElementById(`v${lastVach}`)?.scrollIntoView({ block: "center" }))
     return () => cancelAnimationFrame(id)
   }, [])
-  const sv = readBook() === "sv"
+  const book = readBook(), sv = book !== "vach" // sv: numbered passages (vato, shloks), one card each
   const find = (query: string) => (n: number) => {
     if (!query) return true
     const [full, short, title] = vachLabel(Math.abs(n))
     // Swamini Vato: "1/20" or "૧ ૨૦" finds that vat; words search its opening line
+    if (book === "sd" && /^\s*[0-9૦-૯]+\s*$/.test(query)) { // a shlok's number finds the card that holds it (5 → ૪–૫)
+      const [from, to = from] = asciiDigits(short).split("–").map(Number), want = Number(asciiDigits(query))
+      return from <= want && want <= to
+    }
     const pn = sv && asciiDigits(query).match(/^(\d+)\s*[/ ]\s*(\d+)$/)
     if (pn) return asciiDigits(short) === `${pn[1]}/${pn[2]}`
     // "loya 6" / "લોયા ૬": words match the name or title (English works too); a number must be this one exactly
@@ -98,7 +104,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
   return (
     <GroupedPage
       heading={L().name}
-      placeholder={sv ? "નંબર કે શબ્દ શોધો… (દા.ત. ૧/૨૦)" : "નંબર કે નામ શોધો… (દા.ત. લોયા ૬)"}
+      placeholder={book === "sd" ? "નંબર કે શબ્દ શોધો… (દા.ત. ૨૦)" : sv ? "નંબર કે શબ્દ શોધો… (દા.ત. ૧/૨૦)" : "નંબર કે નામ શોધો… (દા.ત. લોયા ૬)"}
       list
       groups={(query) => [
         // your saved ones first (negative = a copy of the row; the book's row keeps the id)
@@ -131,7 +137,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
             </>}
             <div className="absolute inset-x-4 bottom-3">
               <h2 className="font-serif text-xl leading-tight font-semibold tracking-tight md:text-2xl">{name}</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{sv ? `${ns.length} વાતો` : `${ns.length} વચનામૃત · ${bindus} અમૃત બિંદુ`}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{book === "sd" ? `${guDigits(ns.reduce((n, id) => n + span(id), 0))} શ્લોક` : sv ? `${ns.length} વાતો` : `${ns.length} વચનામૃત · ${bindus} અમૃત બિંદુ`}</p>
             </div>
           </div>
         )
@@ -156,7 +162,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
           <div key={item} id={item > 0 ? `v${n}` : undefined} className={row}>
             <a href={linkTo({ t: prakaranRoute(n) })}
               className="press flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg px-1 py-2 transition-colors duration-150 hover:bg-saffron-soft">{body}</a>
-            <button onClick={() => toggleFavVach(n)} aria-pressed={fav} aria-label={fav ? "સાચવેલાંમાંથી કાઢો" : sv ? "વાત સાચવો" : "વચનામૃત સાચવો"}
+            <button onClick={() => toggleFavVach(n)} aria-pressed={fav} aria-label={fav ? "સાચવેલાંમાંથી કાઢો" : sv ? `${L().one} સાચવો` : "વચનામૃત સાચવો"}
               className="press grid size-11 shrink-0 place-items-center rounded-full">
               <Heart className={cn("size-[18px] transition-colors duration-150", fav ? "fill-rose-500 text-rose-500" : "text-muted-foreground/50")} />
             </button>
@@ -167,6 +173,12 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
       }}
     />
   )
+}
+
+/** How many shloks a Satsang Diksha card holds. */
+const span = (id: number) => {
+  const [from, to = from] = asciiDigits(vachLabel(Math.max(id, SD_BASE))[1]).split("–").map(Number)
+  return to - from + 1
 }
 
 const TILE = "subject-tile press flex min-h-24 flex-col justify-between gap-2 rounded-2xl border bg-card p-3.5 transition-colors duration-150 hover:border-saffron/50 hover:bg-saffron-soft"

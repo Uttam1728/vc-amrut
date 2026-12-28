@@ -1,8 +1,9 @@
 // Small app-wide state kept in localStorage / the URL hash, exposed as React hooks.
 import { useSyncExternalStore } from "react"
 import { SV_BASE } from "./vato"
+import { SD_BASE } from "./diksha"
 
-export type Quote = { no: number; vach: string; vachno: number; text: string }
+export type Quote = { no: number; vach: string; vachno: number; text: string; shlok?: string } // shlok: Satsang Diksha only, one line of verse per line
 export type Item = { topic: string; sub: string; quote: Quote }
 
 function store<T>(event: string, read: () => T) {
@@ -51,7 +52,10 @@ export const toggleGlass = () => (localStorage.setItem("glass", readGlass() ? "0
 export const TEXT_SIZES = [1, 1.125, 1.25, 1.4, 1.6]
 const readSize = () => Math.min(Number(localStorage.getItem("textSize") ?? 1), TEXT_SIZES.length - 1)
 const size = store("sizechange", readSize)
-const applySize = () => document.documentElement.style.setProperty("--qs", `${TEXT_SIZES[readSize()]}rem`)
+const applySize = () => {
+  document.documentElement.style.setProperty("--qs", `${TEXT_SIZES[readSize()]}rem`)
+  document.documentElement.style.setProperty("--ts", String(TEXT_SIZES[readSize()] / TEXT_SIZES[1])) // the same choice as a plain multiplier
+}
 applySize()
 export const useTextSize = size.use
 export const setTextSize = (n: number) => {
@@ -60,9 +64,12 @@ export const setTextSize = (n: number) => {
   size.emit()
 }
 
-// ── Which book: Vachanamrut or Swamini Vato. The whole app follows it (main.tsx remounts App on a switch). ──
-export type BookId = "vach" | "sv"
-export const readBook = (): BookId => (localStorage.getItem("book") === "sv" ? "sv" : "vach")
+// ── Which book: Vachanamrut, Swamini Vato or Satsang Diksha. The whole app follows it (main.tsx remounts App on a switch). ──
+export type BookId = "vach" | "sv" | "sd"
+const asBook = (b: string | null): BookId => (b === "sv" || b === "sd" ? b : "vach")
+export const readBook = (): BookId => asBook(localStorage.getItem("book"))
+/** Which book a quote is from, by its number (Yogi Gita's are negative). */
+export const bookOf = (vachno: number): BookId => (vachno > SD_BASE ? "sd" : vachno > SV_BASE ? "sv" : "vach")
 const bookStore = store("bookchange", readBook)
 export const useBook = bookStore.use
 export const setBook = (b: BookId) => void (b !== readBook() && (localStorage.setItem("book", b), bookStore.emit()))
@@ -98,7 +105,7 @@ export function toggleFavVach(n: number) {
 }
 
 // ── Route in the hash: #a=<short code>, or legacy #t=<topic>&s=<subtopic>&q=<card number> ──
-// b=sv: a Swamini Vato link (opens that book). Links made before Swamini Vato have no b and are Vachanamrut.
+// b=sv / b=sd: a Swamini Vato / Satsang Diksha link (opens that book). No b: Vachanamrut.
 export type Route = { a?: string; t?: string; s?: string; q?: number; b?: BookId }
 let routeCache = { hash: "\0", route: {} as Route }
 function readRoute(): Route {
@@ -109,7 +116,7 @@ function readRoute(): Route {
   else if (h) {
     const p = new URLSearchParams(h)
     route = { a: p.get("a") ?? undefined, t: p.get("t") ?? undefined, s: p.get("s") ?? undefined, q: Number(p.get("q")) || undefined,
-      b: p.get("b") === "sv" ? "sv" : undefined }
+      b: p.get("b") ? asBook(p.get("b")) : undefined }
   }
   routeCache = { hash: h, route }
   return route
@@ -120,11 +127,11 @@ export const formatRoute = (r: Route) =>
   new URLSearchParams(Object.entries(r).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString()
 let encodeRoute = (r: Route): Route => r
 export const setRouteEncoder = (encoder: (r: Route) => Route) => { encodeRoute = encoder }
-/** Mark Swamini Vato links: one vat's page by its number, anything else by the book you're in. */
+/** Mark the other books' links: one vat's or shlok's page by its number, anything else by the book you're in. */
 const withBook = (r: Route): Route => {
   const v = /^v(\d+)$/.exec(r.t ?? "")
-  const sv = v ? Number(v[1]) > SV_BASE : readBook() === "sv"
-  return { ...r, b: sv ? "sv" : undefined }
+  const b = v ? bookOf(Number(v[1])) : readBook()
+  return { ...r, b: b === "vach" ? undefined : b }
 }
 const format = (r: Route) => formatRoute(withBook(encodeRoute(r)))
 /** Push a new view (back button works), or quietly replace (e.g. card position while swiping). */
@@ -158,15 +165,16 @@ export const toggleInList = (name: string, item: Item) =>
 
 // ── Share ────────────────────────────────────────────────────────────────
 /** What goes with the picture card: a friendly note + the link (the card itself carries the quote). */
-export const shareNote = (topic: string, sv = readBook() === "sv", yg = false) =>
-  yg ? `યોગી ગીતા · ${topic} અહીં વાંચો 👉` :
-  sv ? `"${topic}" વિષય પર સ્વામીની વાતોની આ વાત મને ગમી. તમે પણ અહીં વાંચી શકો 👉`
+export const shareNote = (topic: string, book: BookId | "yg" = readBook()) =>
+  book === "yg" ? `યોગી ગીતા · ${topic} અહીં વાંચો 👉` :
+  book === "sd" ? `"${topic}" વિષય પર સત્સંગ દીક્ષાનો આ શ્લોક મને ગમ્યો. તમે પણ અહીં વાંચી શકો 👉` :
+  book === "sv" ? `"${topic}" વિષય પર સ્વામીની વાતોની આ વાત મને ગમી. તમે પણ અહીં વાંચી શકો 👉`
     : `"${topic}" વિષય પર વચનામૃતનું આ અમૃત બિંદુ મને ગમ્યું. તમે પણ અહીં વાંચી શકો 👉`
 const enc = encodeURIComponent
-export const shareTargets = (topic: string, url: string, sv?: boolean, yg = false) => ({
-  WhatsApp: `https://wa.me/?text=${enc(`${shareNote(topic, sv, yg)} ${url}`)}`,
-  Telegram: `https://t.me/share/url?url=${enc(url)}&text=${enc(shareNote(topic, sv, yg))}`,
-  X: `https://x.com/intent/post?text=${enc(shareNote(topic, sv, yg))}&url=${enc(url)}`,
+export const shareTargets = (topic: string, url: string, book: BookId | "yg") => ({
+  WhatsApp: `https://wa.me/?text=${enc(`${shareNote(topic, book)} ${url}`)}`,
+  Telegram: `https://t.me/share/url?url=${enc(url)}&text=${enc(shareNote(topic, book))}`,
+  X: `https://x.com/intent/post?text=${enc(shareNote(topic, book))}&url=${enc(url)}`,
 })
 
 /** Clipboard API only exists on https; plain-http (e.g. testing over Wi-Fi) falls back to the old copy command. */

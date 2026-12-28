@@ -34,7 +34,7 @@ function useSaffron(tint: { light: number; dark: number }, rim: number, extra?: 
   const edition = document.documentElement.dataset.edition
   const c = edition === "yg"
     ? dark ? {tintColor:"#141c25",rim:"#a3d6f9"} : {tintColor:"#f4faff",rim:"#185f84"}
-    : edition === "sv"
+    : edition === "sv" || edition === "sd"
     ? dark ? {tintColor:"#1d1912",rim:"#ffcf7b"} : {tintColor:"#fffcf3",rim:"#89570a"}
     : dark ? SAFFRON.dark : SAFFRON.light
   const t = dark ? tint.dark : tint.light

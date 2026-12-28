@@ -10,8 +10,8 @@ import {subscribe,snapshot,selectBook,initialBook,dailyItems,names,ygLink} from 
 import {Viewer} from "./letter"
 import {YogiIndex} from "./yogi-gita"
 import {useSyncExternalStore} from "react"
-import { type Item, type Route, type BookId, useFavVachs, linkTo, formatRoute, nav, quoteKey, useLists, useRoute, useSaved, readBook } from "@/lib/store"
-import { type Section, HOME, TOPICS, TODAY, TODAY_COUNT, todays, FAV, SAVED, VACHS, parts, isPrakaran, vachNo, vachLabel, shortCode, type ByVach, vachItems, total, images, L, isSV } from "@/lib/data"
+import { type Item, type Route, type BookId, useFavVachs, linkTo, formatRoute, nav, quoteKey, useLists, useRoute, useSaved, readBook, bookOf } from "@/lib/store"
+import { type Section, HOME, TOPICS, TODAY, TODAY_COUNT, todays, FAV, SAVED, VACHS, parts, isPrakaran, vachNo, vachLabel, shortCode, type ByVach, vachItems, total, images, L } from "@/lib/data"
 import { takeScroll } from "@/lib/updateReady"
 import { TabBar, SideRail, SideLink, HeaderButtons, BookSwitch } from "@/features/nav"
 import { TopicView } from "@/features/topic-view"
@@ -71,8 +71,8 @@ export default function App() {
   const favVachs = useFavVachs()
   const [sideFeedback, setSideFeedback] = useState(false)
   const book = readBook()
-  useEffect(() => void (document.title = yg?"યોગી ગીતા":book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : "અમૃત બિંદુ · Amrut Bindu"), [book,yg])
-  // Saved shows the book you're in; "બધાં" shows both (saved quotes keep their full text, so the other book needn't load)
+  useEffect(() => void (document.title = yg?"યોગી ગીતા":book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : book === "sd" ? "સત્સંગ દીક્ષા · Satsang Diksha" : "અમૃત બિંદુ · Amrut Bindu"), [book,yg])
+  // Saved shows the book you're in; "બધાં" shows them all (saved quotes keep their full text, so the other books needn't load)
   const [savedBook, setSavedBook] = useState<BookId | "all">(book)
   // Sidebar can fold to an icon rail. First visit: folded on short screens (a phone turned sideways), open otherwise; then your choice is kept.
   const [folded, setFolded] = useState(() => { const v = localStorage.getItem("sideFolded"); return v ? v === "1" : innerHeight < 560 })
@@ -126,7 +126,7 @@ export default function App() {
     }
     // Saved: favorites first, then the student's own lists — each one shows up as a "subtopic".
     if (current === SAVED) {
-      const keep = (it: Item) => it.quote.vachno>=0 && (savedBook === "all" || (isSV(it.quote.vachno) ? "sv" : "vach") === savedBook)
+      const keep = (it: Item) => it.quote.vachno>=0 && (savedBook === "all" || bookOf(it.quote.vachno) === savedBook)
       return [
         { name: FAV, items: saved.filter(keep) }, ...lists.map((l) => ({ ...l, items: l.items.filter(keep) })),
         ...favVachs.filter((n) => byVach.has(n)).map((n) => ({ name: `${shortCode(vachLabel(n)[0])} · ${vachLabel(n)[2]}`, items: vachItems(byVach.get(n)!), vach: true })),

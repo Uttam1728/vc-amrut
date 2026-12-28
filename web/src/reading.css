@@ -1,7 +1,7 @@
 :root[data-edition=yg]{--saffron:#185f84}
-:root[data-edition=sv]{--saffron:#89570a}
+:root:is([data-edition=sv],[data-edition=sd]){--saffron:#89570a}
 :root.dark[data-edition=yg]{--saffron:#a3d6f9}
-:root.dark[data-edition=sv]{--saffron:#ffcf7b}
+:root.dark:is([data-edition=sv],[data-edition=sd]){--saffron:#ffcf7b}
 :root[data-edition]{--saffron-soft:color-mix(in srgb,var(--saffron) 13%,var(--card));--wash:color-mix(in srgb,var(--saffron) 8%,var(--card))}
 :root:not(.dark)[data-edition=vach]{--saffron:#a34209}
 .newhome[data-search=false]{padding-bottom:0}
@@ -51,10 +51,6 @@
 [aria-label="નિત્ય નિયમ"][role=dialog]{background:linear-gradient(160deg,var(--wash),var(--background) 36%);border:1px solid var(--border)}
 [aria-label="નિત્ય નિયમ"] button[aria-label="બંધ કરો"]{background:var(--muted);border-radius:50%}
 nav.fixed a{min-height:48px;justify-content:center}
-.dark [role=group][aria-label="ગ્રંથ · Book"] button[aria-pressed=true]{color:#21170e}
-.newhome header [role=group]{background:#15100fc9}
-.newhome header [role=group] button{min-height:34px;padding-inline:8px}
-@media(max-width:355px){.newhome header [role=group] button{padding-inline:5px}}
 
 .reading-sheet blockquote:has(.passage){display:flex;flex-direction:column;line-height:1.68}
 .passage{flex:none;margin-block:0;font-weight:500}
@@ -116,8 +112,8 @@ nav.fixed a:not([aria-current="page"]) {
 :root[data-edition=yg]{--glass-panel:#f4faff;--background:#f6f9fc;--card:#fff;--muted:#e6eff5;--muted-foreground:#506171;--foreground:#182733;--popover:#f7fbff}
 :root.dark[data-edition=yg]{--glass-panel:#141c25;--background:#0e1319;--card:#161d25;--muted:#212d38;--muted-foreground:#afbecc;--foreground:#f1f6fc;--popover:#141c25}
 :root[data-edition=yg]{--card-foreground:var(--foreground);--popover-foreground:var(--foreground);--ring:var(--saffron)}
-:root[data-edition=sv]{--glass-panel:#fffcf3}
-:root.dark[data-edition=sv]{--glass-panel:#1d1912}
+:root:is([data-edition=sv],[data-edition=sd]){--glass-panel:#fffcf3}
+:root.dark:is([data-edition=sv],[data-edition=sd]){--glass-panel:#1d1912}
 .library-view .subject-tile{min-height:0;gap:9px;padding:13px 14px;justify-content:flex-start;border-radius:16px}
 .library-view .topic-count{font-size:12px;line-height:1.5}
 .library-view section[data-g]{padding-top:16px}
@@ -148,7 +144,7 @@ nav.fixed a:not([aria-current="page"]) {
   padding-inline: 4px;
 }
 .home-lead .daycard blockquote,
-.reading-sheet .passage > div:first-child {
+.reading-sheet .passage > .meaning {
   text-align: justify;
   text-align-last: left;
   overflow-wrap: anywhere;
@@ -161,3 +157,17 @@ nav.fixed a:not([aria-current="page"]) {
 @media (max-width: 767px) and (max-height: 760px) {
   .newhome header img { min-height: calc(116px + env(safe-area-inset-top, 0px)) }
 }
+
+/* Satsang Diksha: the Sanskrit verse above its meaning. Sized by the card's width so verse lines stay whole (the
+   longest is ~19em), 15–22px, times the reader's text size (--ts). A line that still can't fit continues indented. */
+.shlok-box{container-type:inline-size}
+.shlok{margin:0 0 .7em;padding-bottom:.7em;border-bottom:1px solid var(--border);color:var(--saffron);font-family:var(--font-serif);font-weight:500;line-height:1.7;overflow-wrap:normal;
+  font-size:calc(16px*var(--ts,1));font-size:clamp(calc(15px*var(--ts,1)),5.1cqi,calc(22px*var(--ts,1)))}
+.shlok>span{display:block;padding-left:1.2em;text-indent:-1.2em}
+@media(max-width:480px){.saved-filter button{font-size:13px}}
+
+/* Satsang Diksha's Today card holds the verse and its whole meaning, so it is taller and Home may scroll. */
+.newhome[data-search=false][data-edition=sd]{height:auto;min-height:calc(100dvh - var(--tab-bottom) - 3.9rem)}
+.newhome .home-lead .daycard:has(.shlok){flex-basis:calc(310px*var(--ts,1))}
+.daycard .shlok,figure .shlok{font-size:clamp(calc(15px*var(--ts,1)),4.6cqi,calc(18px*var(--ts,1)))}
+.daycard .shlok{margin-bottom:.45em;padding-bottom:.45em}

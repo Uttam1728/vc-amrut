@@ -68,15 +68,16 @@ const pp = require("puppeteer-core"),
     }
     console.log("first MB", await heap())
     await p.setOfflineMode(true)
-    const group = "main header [role=group] button"
+    const open = 'main header button[aria-label^="ગ્રંથ બદલો"]',
+      names = ["વચનામૃત", "સ્વામીની વાતો", "યોગી ગીતા"],
+      group = "[data-slot=drawer-popup] [role=group] button"
     const click = async (i) => {
+      await p.tap(open)
+      await p.waitForSelector(group)
+      await wait(450) // the sheet slides up
       await p.tap(group + ":nth-child(" + (i + 1) + ")")
-      await p.waitForFunction(
-        (g, i) => document.querySelectorAll(g)[i]?.getAttribute("aria-pressed") === "true",
-        {},
-        group,
-        i,
-      )
+      await p.waitForFunction((s, n) => document.querySelector(s)?.ariaLabel.endsWith(n), {}, open, names[i])
+      await wait(450) // and closes
       await wait(75)
       assert.equal(await p.$$eval("[aria-roledescription=carousel]", (a) => a.length), 1)
       assert.ok((await p.$$eval('button[aria-label*="Not now"]', (a) => a.length)) <= (i === 2 ? 0 : 1))
@@ -108,7 +109,7 @@ const pp = require("puppeteer-core"),
     )
     await p.tap('button[aria-label="પાછા જાઓ"]')
     await p.waitForSelector(".section-grid")
-    await p.tap(".sections-banner a")
+    await p.goto(base) // the sections screen no longer links Home from a banner
     await p.waitForSelector("main h1")
     for (const i of [1, 0]) {
       await click(i)
