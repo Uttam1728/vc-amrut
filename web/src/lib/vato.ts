@@ -8,7 +8,7 @@ export const SV_BASE = 10000 // vachno = 10000 + prakaran × 1000 + vat number, 
 export const SV_OTHER = "અન્ય વાતો"
 export const guDigits = (n: number | string) => String(n).replace(/[0-9]/g, (d) => "૦૧૨૩૪૫૬૭૮૯"[+d])
 
-export type Vat = { p: number; no: number; text: string; cats: string[]; audio?: string }
+export type Vat = { p: number; no: number; text: string; cats: string[] }
 type Quote = { no: number; vach: string; vachno: number; text: string }
 type Sub = { name: string; count: number | null; quotes?: Quote[] }
 

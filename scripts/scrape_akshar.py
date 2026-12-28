@@ -4,7 +4,7 @@ to data/vato.json, Gujarati only.
 Every vat on the site belongs to at least one of the 33 "અમૃત કળશ" (Aksharamrutam is a selection: 1,044 kalash
 entries, 957 distinct vato — some sit in two or three kalash), so the kalash pages give both the text and the topics. A kalash named exactly like a part-1 category (માન, સેવા, પ્રકીર્ણ)
 joins that topic; every other kalash is its own topic. Footnotes are dropped; verse lines are kept, joined into
-the text. Part 2 has no audio. Safe to re-run: prakarans 8+ are replaced, prakarans 1–7 are left alone.
+the text. Safe to re-run: prakarans 8+ are replaced, prakarans 1–7 are left alone.
 """
 import json, re, time, urllib.request
 from html import unescape

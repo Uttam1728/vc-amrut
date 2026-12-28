@@ -121,7 +121,7 @@ export const imageCredit = () => (readBook() === "sv" ? "Sadhu Amrutvijaydas · 
 
 /**
  * Swamini Vato in the app's shape (see lib/vato.ts), plus what only the app needs: each vat's opening words
- * for the prakaran list, and the prakarans for the third tab. The audio link stays in the data file for later.
+ * for the prakaran list, and the prakarans for the third tab.
  */
 export function vatoToData({ vato }: { vato: Vat[] }): Data {
   const { data, size } = vatoData(vato)

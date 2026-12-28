@@ -1,6 +1,6 @@
 """Scrape Swamini Vato (Gujarati only) from anirdesh.com/vato into data/vato.json.
 
-Each vat: {p: prakaran, no: number in prakaran, text, cats: [categories], audio}.
+Each vat: {p: prakaran, no: number in prakaran, text, cats: [categories]}.
 Full text comes from the prakaran pages; categories only tag part of the book (none in prakaran 7),
 and a vat can have two. Footnotes (word meanings) and their <sup> markers are dropped.
 """
@@ -44,17 +44,14 @@ def clean(html):
     return re.sub(r"\s+", " ", text.replace("‎", "")).strip()
 
 
-# The site's own script holds each prakaran's size and first audio file number.
+# The site's own script holds each prakaran's size.
 js = req("scripts.js")
 count = json.loads(re.search(r"const count = (\[[^\]]+\])", js).group(1))
-tcount = json.loads(re.search(r"const tcount = (\[[^\]]+\])", js).group(1))
-audio_base = re.search(r'(https://[^"]+/)\d+\.mp3', req("index.php?prakaran=1&lang=gu")).group(1)
 
 vato = {}
 for p in range(1, 8):
     for r in pages("get-vato.php", {"prakaran": p}):
-        vato[(p, r["no"])] = {"p": p, "no": r["no"], "text": clean(r["text_gu"]), "cats": [],
-                              "audio": f"{audio_base}{tcount[p - 1] + r['no'] - 1}.mp3"}
+        vato[(p, r["no"])] = {"p": p, "no": r["no"], "text": clean(r["text_gu"]), "cats": []}
     got = sum(1 for k in vato if k[0] == p)
     print(f"prakaran {p}: {got} vato" + ("" if got == count[p] else f"  <-- expected {count[p]}"), flush=True)
 
@@ -70,15 +67,6 @@ for c in json.loads(req("get-categories.php", {"lang": "gu", "prakaran": 1})):
         else:
             stray.append((name, r["prakaran"], r["no"]))
     print(f"{name}: {len(rows)}", flush=True)
-
-# Check the audio formula against the real <audio> tags on each prakaran's last page.
-for p in range(1, 8):
-    beg = (count[p] - 1) // 10 * 10 + 1
-    html = req(f"index.php?by=prakaran&lang=gu&prakaran={p}&beg={beg}&increment=10")
-    real = re.findall(r"/(\d+)\.mp3", html)
-    want = [vato[(p, n)]["audio"].rsplit("/", 1)[1][:-4] for n in range(beg, beg + len(real)) if (p, n) in vato]
-    if real != want:
-        print(f"  <-- audio mismatch in prakaran {p}: site {real[:3]}… vs ours {want[:3]}…")
 
 out = sorted(vato.values(), key=lambda v: (v["p"], v["no"]))
 OUT.write_text(json.dumps({"categories": categories, "vato": out}, ensure_ascii=False, indent=1))
