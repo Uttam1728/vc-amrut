@@ -1,5 +1,6 @@
 import { HeaderButtons } from "./nav"
 import { useEffect } from "react"
+import { Viewer } from "../letter"
 import chapters from "./yogi.json"
 
 const link = (id: string) => "/yogi-gita?section=" + id
@@ -59,15 +60,16 @@ export function YogiGita() {
             )}
             {chapter.id === "patro" &&
               Array.from({ length: 15 }, (_, i) => (
-                <img
-                  loading="lazy"
-                  width="640"
-                  height="800"
-                  key={i}
-                  className="w-full rounded-xl"
-                  src={`/yogi-pages/${i + 1}.webp`}
-                  alt={`પત્ર પાનું ${i + 1}`}
-                />
+                <button key={i} className="block w-full" onClick={() => window.dispatchEvent(new CustomEvent("letter", { detail: i + 1 }))}>
+                  <img
+                    loading="lazy"
+                    width="640"
+                    height="800"
+                    className="w-full rounded-xl"
+                    src={`/yogi-pages/${i + 1}.webp`}
+                    alt={`પત્ર પાનું ${i + 1}`}
+                  />
+                </button>
               ))}
           </article>
           <nav className="mt-10 flex justify-between border-t pt-6 text-saffron">
@@ -85,6 +87,7 @@ export function YogiGita() {
           </nav>
         </>
       )}
+      <Viewer />
     </main>
   )
 }
