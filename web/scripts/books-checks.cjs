@@ -130,4 +130,4 @@ const pp = require("puppeteer-core"),
   } finally {
     await b.close()
   }
-})()
+})().then(() => process.exit(0)) // Chrome's crash reporter can hold our pipe open for minutes

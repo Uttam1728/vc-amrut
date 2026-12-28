@@ -42,7 +42,7 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, yog
   return (
     <div data-edition={book} data-search={!!q} className="newhome mx-auto max-w-5xl px-4 pb-10 md:px-10 md:py-10">
       {/* banner: the Vachanamrut being spoken / Gunatitanand Swami — tells a first-time reader what this is */}
-      <header className={cn("relative -mx-4 overflow-hidden rounded-b-3xl md:mx-0 md:rounded-3xl", yogi?"bg-[#12344e]":sv && "bg-[linear-gradient(260deg,#3a1d0e_0%,#8a4a1c_45%,#e8a04a_100%)]")}>
+      <header className={cn("relative -mx-4 overflow-hidden rounded-b-3xl md:mx-0 md:rounded-3xl", yogi ? "bg-[#12344e]" : book === "sd" ? "bg-[linear-gradient(260deg,#2b1711_0%,#7a4635_45%,#8a5c4d_100%)]" : sv && "bg-[linear-gradient(260deg,#2e2010_0%,#86612f_45%,#957448_100%)]")}>
         <img hidden={sv} src="/img/sabha.webp" alt="વચનામૃત" className="h-52 w-full object-cover object-[65%_35%] md:h-80" />
         <img hidden={book !== "sd"} src="/img/mahant-swami.webp" alt="મહંત સ્વામી મહારાજ" className="ml-auto h-52 w-[62%] object-cover object-[78%_0%] [mask-image:linear-gradient(to_left,black_60%,transparent_100%)] md:h-80 md:w-[48%]" />
         <img hidden={book !== "sv"} src="/img/gunatitanand.webp" alt="અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામી" className="ml-auto h-52 w-auto max-w-[70%] object-cover object-[50%_20%] [mask-image:linear-gradient(to_left,black_45%,transparent_98%)] md:h-80" />
@@ -334,18 +334,25 @@ export function TodayCarousel({ items }: { items: Item[] }) {
       const style = getComputedStyle(links[0])
       const available = el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
       if (innerWidth >= 768) {
-        // Satsang Diksha: the meaning stays larger than the verse on wide screens too.
-        boxes.forEach(box => { box.style.fontSize = box.previousElementSibling ? "calc(22px * var(--ts))" : ""; box.style.webkitLineClamp = box.previousElementSibling ? "unset" : "" })
+        // Satsang Diksha: verse and meaning share one size on wide screens too.
+        boxes.forEach(box => {
+          const verse = box.previousElementSibling as HTMLElement | null
+          box.style.fontSize = verse ? "calc(22px * var(--ts))" : ""
+          box.style.webkitLineClamp = verse ? "unset" : ""
+          if (verse) verse.style.fontSize = box.style.fontSize
+        })
         return
       }
       // Same rule for every book: the largest text (26 → 17px, times the reader's A+/A−) that shows all of it;
-      // past the minimum, as many whole lines as fit. Satsang Diksha's verse sits above and takes its own room.
+      // past the minimum, as many whole lines as fit. Satsang Diksha's verse sits above, at the same size.
       const ts = parseFloat(getComputedStyle(boxes[0]).getPropertyValue("--ts")) || 1 // textSize is a step number, --ts the multiplier
       boxes.forEach(box => {
-        const room = available - (box.previousElementSibling?.getBoundingClientRect().height ?? 0) - (box.nextElementSibling?.clientHeight ?? 20) - 7
+        const verse = box.previousElementSibling as HTMLElement | null
         let lines = 1
         for (let size = 26; ; size--) {
           box.style.fontSize = size * ts + "px"
+          if (verse) verse.style.fontSize = box.style.fontSize
+          const room = available - (verse?.getBoundingClientRect().height ?? 0) - (box.nextElementSibling?.clientHeight ?? 20) - 7
           box.style.webkitLineClamp = "unset"
           const line = parseFloat(getComputedStyle(box).lineHeight)
           lines = Math.max(1, Math.floor(room / line))

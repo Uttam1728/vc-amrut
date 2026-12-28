@@ -11,7 +11,13 @@ const serif = '"Noto Serif Gujarati Variable", serif'
 const sans = '"Noto Sans Gujarati Variable", sans-serif'
 const bodyFont = (size: number) => `550 ${size}px ${serif}`
 const title = `700 77px ${serif}`
-const gold = "#ffbd6c"
+// Each book's own colours: highlighted words and frame, then the glow behind the photo from centre to edge.
+const LOOK = {
+  vach: { gold: "#ffbd6c", line: "#ecb56a65", glow: ["#573320", "#1c120e"] },
+  yg: { gold: "#ffbd6c", line: "#ecb56a65", glow: [] },
+  sv: { gold: "#ecc98a", line: "#ecc98a65", glow: ["#86612f", "#4e3719", "#2a1d0f", "#1a130c"] },
+  sd: { gold: "#edb79f", line: "#edb79f65", glow: ["#7a4635", "#4a2a1f", "#2a1812", "#1a110e"] },
+}
 
 export async function shareMeasure() {
   await Promise.all(
@@ -104,6 +110,7 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
   const yg = q.vachno < 0,
     sv = isSV(q.vachno),
     sd = isSD(q.vachno)
+  const look = LOOK[yg ? "yg" : sd ? "sd" : sv ? "sv" : "vach"], gold = look.gold
   const photo = new Image()
   photo.src = yg ? "/yogi-cover.webp" : sd ? "/img/mahant-swami.webp" : sv ? "/img/gunatitanand-cut.webp" : "/img/maharaj-cut.webp"
   const [measure] = await Promise.all([shareMeasure(), photo.decode()])
@@ -130,20 +137,13 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
       c.drawImage(portrait, 421, 0)
     } else {
       const glow = c.createRadialGradient(281, 248, 0, 281, 248, 780)
-      if (sv || sd) {
-        glow.addColorStop(0, "#995323")
-        glow.addColorStop(0.41, "#572912")
-        glow.addColorStop(0.73, "#2a160f")
-        glow.addColorStop(1, "#1c100d")
-      } else {
-        glow.addColorStop(0, "#573320")
-        glow.addColorStop(1, "#1c120e")
-      }
+      const stops = sv || sd ? [0, 0.41, 0.73, 1] : [0, 1]
+      stops.forEach((at, k) => glow.addColorStop(at, look.glow[k]))
       c.fillStyle = glow
       c.fillRect(0, 0, width, height)
       c.drawImage(portrait, sd ? 497 : sv ? 32 : 43, sv || sd ? 76 : 65) // Satsang Diksha: photo right, he faces the words
     }
-    c.strokeStyle = "#ecb56a65"
+    c.strokeStyle = look.line
     c.lineWidth = 2
     c.beginPath()
     c.roundRect(30, 30, width - 60, height - 60, 28)

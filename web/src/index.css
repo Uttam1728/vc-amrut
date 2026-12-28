@@ -288,24 +288,23 @@
   body > *:not(#print-root) { display: none !important; }
   html, body { background: #fff !important; }
   #print-root { display: block; color: #1a1612; font-family: var(--font-sans); font-size: 9.5pt; padding: 0 16mm; }
-  #print-root header { border-bottom: 2px solid #d9822b; padding-bottom: 10pt; margin-bottom: 14pt; }
-  #print-root .pr-app { color: #b8651d; font-weight: 600; letter-spacing: .04em; margin: 0; }
+  #print-root header { border-bottom: 2px solid var(--pr-rule); padding-bottom: 10pt; margin-bottom: 14pt; }
+  #print-root .pr-app { color: var(--pr); font-weight: 600; letter-spacing: .04em; margin: 0; }
   #print-root h1 { font-family: var(--font-serif); font-size: 20pt; margin: 4pt 0 0; }
   #print-root .pr-sub { margin: 3pt 0 0; }
   #print-root .pr-meta { color: #6b625a; margin: 3pt 0 0; }
   #print-root h2 { font-size: 13pt; margin: 16pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid #e6ddd2; break-after: avoid; }
   #print-root article { break-inside: avoid; margin: 0 0 11pt; }
-  #print-root .pr-ref { color: #b8651d; font-weight: 600; margin: 0; }
+  #print-root .pr-ref { color: var(--pr); font-weight: 600; margin: 0; }
   #print-root .pr-n { color: #6b625a; font-weight: 500; }
   #print-root .pr-title { color: #6b625a; font-weight: 400; }
   #print-root .pr-where { color: #6b625a; margin: 1pt 0 0; }
   #print-root blockquote { font-family: var(--font-serif); font-size: 12.5pt; line-height: 1.75; margin: 3pt 0 0; }
-  #print-root .pr-shlok { color: #b8651d; margin: 0 0 4pt; }
+  #print-root .pr-shlok { color: var(--pr); margin: 0 0 4pt; }
   #print-root footer { color: #8a8178; margin-top: 18pt; text-align: center; }
 }
 .newhome{--accent:var(--saffron)}
 .dark .newhome[data-edition=yg]{--accent:#a3d6f9}
-.dark .newhome:is([data-edition=sv],[data-edition=sd]){--accent:#ffcf7b}
 .daycard{background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 15%,var(--card)),var(--card) 86%);color:var(--accent)}
 .daycard button{cursor:pointer}
 .newhome header h1{font-family:"Noto Serif Gujarati Variable",serif;font-weight:700;font-size:32px}

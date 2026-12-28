@@ -185,9 +185,9 @@ function GlassSwitch() {
 /** Each book's picture on its card: how tall it is drawn, how far it is moved, so the face stays whole and clear of the name. */
 const COVER = {
   vach: { src: "/img/sabha.webp", bg: "from-[#6d2f12] to-[#a8551f]", style: { height: "100%", width: "44%", right: 0, top: 0, objectFit: "cover", objectPosition: "88% center" } },
-  sv: { src: "/img/gunatitanand.webp", bg: "from-[#33232a] to-[#2b2a33]", style: { height: "112%", right: 0, top: "0%" } },
+  sv: { src: "/img/gunatitanand.webp", bg: "from-[#5d431f] to-[#86612f]", style: { height: "112%", right: 0, top: "0%" } },
   yg: { src: "/yogi-cover.webp", bg: "from-[#1d4a68] to-[#3f8fc0]", style: { height: "150%", right: "-12%", top: "-28%" } },
-  sd: { src: "/img/mahant-swami.webp", bg: "from-[#4a2412] to-[#8a4a1c]", style: { height: "150%", right: "-6%", top: "-2%" } },
+  sd: { src: "/img/mahant-swami.webp", bg: "from-[#552f23] to-[#7a4635]", style: { height: "150%", right: "-6%", top: "-2%" } },
 } as const
 
 /**

@@ -404,24 +404,23 @@ function Passage({item}: {item:Item}) {
       // included. The reader's A+/A− multiplies that choice, so every step changes it; what no longer fits scrolls.
       const offset = el.scrollTop
       const ts = parseFloat(getComputedStyle(body).getPropertyValue("--ts")) || 1
-      // Satsang Diksha's verse grows along (15 → 22px), but never wider than its longest line allows.
+      // Satsang Diksha's verse has the meaning's size (see .shlok). A size that would split one of its words is too big.
       const verse = body.querySelector<HTMLElement>(".shlok")
-      let fits = 0
-      if (verse) {
-        verse.style.fontSize = "100px"
-        verse.style.width = "max-content"
-        fits = (verse.parentElement!.clientWidth - 2) / (verse.offsetWidth / 100) // the longest line, in em
-        verse.style.width = ""
-      }
       const height = (px: number, by = 1) => {
         body.style.fontSize = `${Math.min(px * by, el.clientWidth / 8)}px`
-        if (verse) verse.style.fontSize = `${Math.max(15 * by, Math.min(22 * by, px * by, fits))}px`
         return body.offsetHeight
+      }
+      const splits = () => {
+        if (!verse) return false
+        verse.style.overflowWrap = "normal"
+        const wide = verse.scrollWidth > verse.clientWidth + 1
+        verse.style.overflowWrap = ""
+        return wide
       }
       let low = 34, high = Math.floor(Math.min(34, el.clientWidth / 10) * 2) // in half pixels
       while (low < high) {
         const mid = Math.ceil((low + high) / 2)
-        if (height(mid / 2) <= el.clientHeight * 0.85) low = mid
+        if (height(mid / 2) <= el.clientHeight * 0.85 && !splits()) low = mid
         else high = mid - 1
       }
       el.classList.toggle("scrolling-passage", height(low / 2, ts) > el.clientHeight + 1)

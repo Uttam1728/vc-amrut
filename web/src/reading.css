@@ -1,7 +1,9 @@
 :root[data-edition=yg]{--saffron:#185f84}
-:root:is([data-edition=sv],[data-edition=sd]){--saffron:#89570a}
+:root[data-edition=sv]{--saffron:#80561a}
+:root[data-edition=sd]{--saffron:#7d3520}
 :root.dark[data-edition=yg]{--saffron:#a3d6f9}
-:root.dark:is([data-edition=sv],[data-edition=sd]){--saffron:#ffcf7b}
+:root.dark[data-edition=sv]{--saffron:#ecc98a}
+:root.dark[data-edition=sd]{--saffron:#edb79f}
 :root[data-edition]{--saffron-soft:color-mix(in srgb,var(--saffron) 13%,var(--card));--wash:color-mix(in srgb,var(--saffron) 8%,var(--card))}
 :root:not(.dark)[data-edition=vach]{--saffron:#a34209}
 .newhome[data-search=false]{padding-bottom:0}
@@ -112,8 +114,13 @@ nav.fixed a:not([aria-current="page"]) {
 :root[data-edition=yg]{--glass-panel:#f4faff;--background:#f6f9fc;--card:#fff;--muted:#e6eff5;--muted-foreground:#506171;--foreground:#182733;--popover:#f7fbff}
 :root.dark[data-edition=yg]{--glass-panel:#141c25;--background:#0e1319;--card:#161d25;--muted:#212d38;--muted-foreground:#afbecc;--foreground:#f1f6fc;--popover:#141c25}
 :root[data-edition=yg]{--card-foreground:var(--foreground);--popover-foreground:var(--foreground);--ring:var(--saffron)}
-:root:is([data-edition=sv],[data-edition=sd]){--glass-panel:#fffcf3}
-:root.dark:is([data-edition=sv],[data-edition=sd]){--glass-panel:#1d1912}
+/* Swamini Vato: honey. Satsang Diksha: brick red. Page and cards carry the colour softly, as in Yogi Gita. */
+:root[data-edition=sv]{--glass-panel:#fffcf4;--background:#fcf6e9;--card:#fffcf4}
+:root[data-edition=sd]{--glass-panel:#fffaf5;--background:#f8ece3;--card:#fffaf5}
+:root:not(.dark)[data-edition=sd]{--saffron-soft:#f3d9cb;--wash:#fae6db;--border:#e6cdbf;--muted-foreground:#65524a}
+:root:not(.dark)[data-edition=sd] .daycard{background:linear-gradient(145deg,#f8ddd0,#fffaf5 86%)}
+:root.dark[data-edition=sv]{--glass-panel:#1d1711;--background:#161210;--card:#231c14}
+:root.dark[data-edition=sd]{--glass-panel:#1d1613;--background:#16110f;--card:#231b17}
 .library-view .subject-tile{min-height:0;gap:9px;padding:13px 14px;justify-content:flex-start;border-radius:16px}
 .library-view .topic-count{font-size:12px;line-height:1.5}
 .library-view section[data-g]{padding-top:16px}
@@ -169,5 +176,7 @@ nav.fixed a:not([aria-current="page"]) {
 /* Satsang Diksha's Today card holds the verse and its whole meaning, so it is taller and Home may scroll. */
 .newhome[data-search=false][data-edition=sd]{height:auto;min-height:calc(100dvh - var(--tab-bottom) - 3.9rem)}
 .newhome .home-lead .daycard:has(.shlok){flex-basis:calc(310px*var(--ts,1))}
-.daycard .shlok,figure .shlok{font-size:clamp(calc(15px*var(--ts,1)),4.6cqi,calc(18px*var(--ts,1)))}
+figure .shlok{font-size:clamp(calc(15px*var(--ts,1)),4.6cqi,calc(18px*var(--ts,1)))}
 .daycard .shlok{margin-bottom:.45em;padding-bottom:.45em}
+/* Swipe cards and Today: the verse has the meaning's size, set in deck.tsx and home.tsx; long lines wrap, indented. */
+.daycard .shlok,.passage .shlok{font-size:inherit;overflow-wrap:anywhere}

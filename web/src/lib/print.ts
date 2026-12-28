@@ -6,6 +6,9 @@ const bookName = () => ({ vach: "વચનામૃત", sv: "સ્વામી
 const appName = () => ({ vach: "અમૃત બિંદુ", sv: "સ્વામીની વાતો", sd: "સત્સંગ દીક્ષા" })[readBook()]
 const unit = () => ({ vach: "અમૃત બિંદુ", sv: "વાતો", sd: "કાર્ડ" })[readBook()]
 
+/** The book's colour on paper: words, the line under the title, the line beside each quote. */
+const inks = () => ({ vach: ["#b8651d", "#d9822b", "#f1d7b8"], sv: ["#80561a", "#b98a45", "#ecd9b5"], sd: ["#7d3520", "#b8694e", "#eccabb"] })[readBook()]
+
 export type PrintQuote = { reference: string; title?: string; where?: string; text: string; shlok?: string }
 export type PrintSection = { name?: string; quotes: PrintQuote[] }
 
@@ -16,6 +19,9 @@ export function printPdf({ title, subtitle, sections, site }: { title: string; s
   const date = new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long", year: "numeric" })
   const root = document.createElement("div")
   root.id = "print-root"
+  const [accent, rule] = inks()
+  root.style.setProperty("--pr", accent)
+  root.style.setProperty("--pr-rule", rule)
   root.innerHTML = `
     <header>
       <p class="pr-app">${appName()}</p>
@@ -58,7 +64,7 @@ export function printPdf({ title, subtitle, sections, site }: { title: string; s
 const PW = 1240, PH = 1754, M = 110 // A4 at 150 dpi; side margin
 const SERIF = '"Noto Serif Gujarati Variable", serif'
 const SANS = '"Geist Variable", "Noto Sans Gujarati Variable", sans-serif'
-const INK = "#1a1612", SOFT = "#6f6458", SAFFRON = "#b8651d", RULE = "#d9822b"
+const INK = "#1a1612", SOFT = "#6f6458"
 
 /** Phones (touch screens, installed apps) get a PDF file; computers use the print dialog. */
 export const wantsPdfFile = () =>
@@ -92,6 +98,7 @@ export async function pdfFile({ title, subtitle, sections, site }: { title: stri
     const blob = await new Promise<Blob>((ok) => canvas.toBlob((b) => ok(b!), "image/jpeg", 0.82))
     pages.push(new Uint8Array(await blob.arrayBuffer()))
   }
+  const [accent, rule, side] = inks()
   const newPage = async () => { if (y) await finish(); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, PW, PH); y = 100 }
   const room = async (h: number) => { if (y + h > bottom) await newPage() }
   const text = (s: string, font: string, color: string, x = M) => { ctx.font = font; ctx.fillStyle = color; ctx.fillText(s, x, y) }
@@ -99,12 +106,12 @@ export async function pdfFile({ title, subtitle, sections, site }: { title: stri
   await newPage()
   const count = sections.reduce((n, s) => n + s.quotes.length, 0)
   const date = new Date().toLocaleDateString("gu-IN", { day: "numeric", month: "long", year: "numeric" })
-  y += 26; text(appName(), `600 26px ${SANS}`, SAFFRON)
+  y += 26; text(appName(), `600 26px ${SANS}`, accent)
   ctx.font = `600 46px ${SERIF}`
   for (const l of wrapLines(ctx, title, PW - 2 * M)) { y += 64; text(l, `600 46px ${SERIF}`, INK) }
   if (subtitle) { y += 44; text(subtitle, `500 30px ${SERIF}`, INK) }
   y += 40; text(`${count} ${unit()} · ${date} · ${site}`, `400 22px ${SANS}`, SOFT)
-  y += 26; ctx.fillStyle = RULE; ctx.fillRect(M, y, PW - 2 * M, 4); y += 30
+  y += 26; ctx.fillStyle = rule; ctx.fillRect(M, y, PW - 2 * M, 4); y += 30
 
   for (const s of sections) {
     if (s.name) { await room(140); y += 54; text(s.name, `600 34px ${SERIF}`, INK); y += 14 }
@@ -114,7 +121,7 @@ export async function pdfFile({ title, subtitle, sections, site }: { title: stri
       const lines = [...verse, ...wrapLines(ctx, q.text, PW - 2 * M - 30)]
       await room(46 + (q.where ? 34 : 0) + Math.min(lines.length, 3) * 52) // keep the heading with its first lines
       y += 46
-      text(`${k + 1}. ${q.reference}`, `600 26px ${SANS}`, SAFFRON)
+      text(`${k + 1}. ${q.reference}`, `600 26px ${SANS}`, accent)
       if (q.title) { const w = ctx.measureText(`${k + 1}. ${q.reference}`).width; text(` · ${q.title}`, `400 24px ${SANS}`, SOFT, M + w) }
       if (q.where) { y += 34; text(q.where, `400 22px ${SANS}`, SOFT) }
       y += 12
@@ -122,8 +129,8 @@ export async function pdfFile({ title, subtitle, sections, site }: { title: stri
         if (verse.length && i === verse.length) y += 12
         if (y + 52 > bottom) await newPage()
         y += 52
-        ctx.fillStyle = "#f1d7b8"; ctx.fillRect(M, y - 38, 4, 52) // the quote's side rule
-        text(l, `500 30px ${SERIF}`, i < verse.length ? SAFFRON : INK, M + 30)
+        ctx.fillStyle = side; ctx.fillRect(M, y - 38, 4, 52) // the quote's side rule
+        text(l, `500 30px ${SERIF}`, i < verse.length ? accent : INK, M + 30)
       }
       y += 18
     }
