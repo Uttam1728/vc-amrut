@@ -170,6 +170,7 @@ nav.fixed a:not([aria-current="page"]) {
 .shlok-box{container-type:inline-size}
 .shlok{margin:0 0 .7em;padding-bottom:.7em;border-bottom:1px solid var(--border);color:var(--saffron);font-family:var(--font-serif);font-weight:500;line-height:1.7;overflow-wrap:normal;
   font-size:calc(16px*var(--ts,1));font-size:clamp(calc(15px*var(--ts,1)),5.1cqi,calc(22px*var(--ts,1)))}
+:root:not(.dark) .shlok{color:#54200f} /* light: deeper than the book colour, so the verse reads first */
 .shlok>span{display:block;padding-left:1.2em;text-indent:-1.2em}
 @media(max-width:480px){.saved-filter button{font-size:13px}}
 

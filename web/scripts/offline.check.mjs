@@ -18,7 +18,7 @@ import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { gunzipSync } from "node:zlib"
+import { gunzipSync, gzipSync } from "node:zlib"
 import puppeteer from "puppeteer-core"
 
 const web = path.resolve(import.meta.dirname, "..")
@@ -633,6 +633,24 @@ try {
   await page.setOfflineMode(false)
   const next = `test${Date.now().toString(36)}`
   if (selected) writeFileSync(swPath, original.replace(`const VERSION = "${version}"`, `const VERSION = "${next}"`)) // a new deploy
+  // While a release spreads, a server can still answer 200 with the app's page for a new file, or with the old page or old data.
+  const css = precache.find((u) => /index-.*\.css$/.test(u))
+  for (const [what, u, wrong] of [["page instead of styles", css, () => readFileSync(path.join(dist, "index.html"))], ["old page", "/index.html", (b) => b + "<!-- old -->"], ["old book", "/vato.json.bin", () => gzipSync("{}")]])
+    await check(`half-spread release (${what}): refused, the old version stays whole`, async () => {
+      const file = path.join(dist, u), right = readFileSync(file)
+      try {
+        writeFileSync(file, wrong(right))
+        const state = await page.evaluate(async () => {
+          const reg = await navigator.serviceWorker.getRegistration()
+          const ended = new Promise((r) => reg.addEventListener("updatefound", () => { const w = reg.installing; w.addEventListener("statechange", () => /activated|redundant/.test(w.state) && r(w.state)) }, { once: true }))
+          reg.update().catch(() => {}) // rejects when the install fails
+          return Promise.race([ended, new Promise((r) => setTimeout(r, 15000, "no answer"))])
+        })
+        assert.equal(state, "redundant")
+        assert.equal(await page.evaluate(async (k) => (await (await caches.open(k)).keys()).length, `vq-${version}`), precache.length)
+        await page.setOfflineMode(true); await page.reload({ waitUntil: "load" }); await usable("after a refused update")
+      } finally { writeFileSync(file, right); await page.setOfflineMode(false) }
+    })
   await check("new version saved completely, then takes over; old one removed", async () => {
     const reloaded = page.waitForNavigation({ timeout: 20000 })
     await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()))

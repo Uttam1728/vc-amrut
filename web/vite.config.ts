@@ -40,11 +40,15 @@ function precacheList(): Plugin {
       const meta = `<meta name="app-version" content="${release}">`
       writeFileSync(page, readFileSync(page, 'utf8').replace('</head>', meta + '</head>'))
       const urls = ['/', ...files.filter((f) => f !== 'index.html').map((f) => `/${f}`)]
+      // After the stamp: these must be the exact bytes that get deployed.
+      const saved = [...urls, '/subtopics.json.bin', '/vato.json.bin', '/diksha.json.bin']
+      const integrity = Object.fromEntries(saved.map((u) => [u, 'sha256-' + createHash('sha256').update(readFileSync(path.join(dist, u === '/' ? 'index.html' : u))).digest('base64')]))
       const sw = path.join(dist, 'sw.js')
       const src = readFileSync(sw, 'utf8')
         .replace('const VERSION = "dev"', `const VERSION = "${version}"`)
         .replace('const PRECACHE = []', `const PRECACHE = ${JSON.stringify(urls)}`)
-      if (src.includes('"dev"') || src.includes('PRECACHE = []')) throw new Error('precache-list: placeholders not found in sw.js')
+        .replace('const INTEGRITY = {}', `const INTEGRITY = ${JSON.stringify(integrity)}`)
+      if (src.includes('"dev"') || src.includes('PRECACHE = []') || src.includes('INTEGRITY = {}')) throw new Error('precache-list: placeholders not found in sw.js')
       writeFileSync(sw, src)
     },
   }

@@ -4,8 +4,11 @@
 // Install saves all of them in one go — if any file fails, the install fails and the phone keeps the
 // previous version, which is still complete. A version only takes over once it is fully on the phone,
 // so a half-downloaded update can never leave the app blank offline.
+// INTEGRITY holds each file's fingerprint. While a release spreads, some servers still answer with the old page or old
+// data (status 200); the browser refuses such a file, the install fails, and the next look for an update tries again.
 const VERSION = "dev"
 const PRECACHE = []
+const INTEGRITY = {}
 const CACHE = `vq-${VERSION}`
 
 const books = new Set(["/subtopics.json", "/vato.json", "/diksha.json"])
@@ -18,7 +21,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
       // cache: "reload" — straight from the server, never a stale copy from the browser's HTTP cache
-      .then((c) => c.addAll((PRECACHE.length ? PRECACHE : ["/"]).map((u) => new Request(cachePath(u), { cache: "reload" }))))
+      .then((c) => c.addAll((PRECACHE.length ? PRECACHE : ["/"]).map(cachePath).map((u) => new Request(u, { cache: "reload", integrity: INTEGRITY[u] ?? "" }))))
       .then(() => self.skipWaiting()),
   )
 })
@@ -58,7 +61,9 @@ self.addEventListener("fetch", (e) => {
     if (hit) return hit
     // Not saved (e.g. the very first visit, before the worker was ready): fetch it and keep it.
     const res = await fetch(req)
-    if (res.ok) cache.put(req, res.clone()).catch(() => {})
+    // A missing file is answered with the app's page: show it, never save it under that file's name.
+    const page = req.mode !== "navigate" && res.headers.get("content-type")?.includes("text/html")
+    if (res.ok && !page) cache.put(req, res.clone()).catch(() => {})
     return res
   })())
 })
