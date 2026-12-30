@@ -1,6 +1,6 @@
 import { quoteKey, type Item, type List } from "./store"
 type Entries = Record<string,string>
-const allowed=/^(saved|lists|favVachs|theme|glass|textSize|book|activeBook|ygLast|lastTopic|last:(vach|sv|sd)|sideFolded|read:[\s\S]+|niyam:done:\d{4}-\d\d-\d\d)$/
+const allowed=/^(saved|lists|favVachs|theme|glass|textSize|book|activeBook|ygLast|lastTopic|last:(vach|sv|sd|bv)|sideFolded|read:[\s\S]+|niyam:done:\d{4}-\d\d-\d\d)$/
 export const snapshot=(): Entries => Object.fromEntries(Object.keys(localStorage)
   .filter(k=>allowed.test(k)).map(k=>[k,localStorage.getItem(k)!]))
 export function summary(data: Entries){
@@ -12,7 +12,7 @@ function check(ok: unknown): asserts ok {if(!ok)throw Error("invalid transfer")}
 function items(items:Item[]){
   check(Array.isArray(items))
   for(const i of items)check(typeof i.topic==="string"&&typeof i.sub==="string"&&typeof i.quote.text==="string"&&
-    typeof i.quote.vach==="string"&&(i.quote.shlok===undefined||typeof i.quote.shlok==="string")&&Number.isInteger(i.quote.vachno)&&Number.isInteger(i.quote.no))
+    typeof i.quote.vach==="string"&&(i.quote.shlok===undefined||typeof i.quote.shlok==="string")&&(i.quote.ink===undefined||(Array.isArray(i.quote.ink)&&i.quote.ink.length===2&&i.quote.ink.every(Number.isFinite)))&&Number.isInteger(i.quote.vachno)&&Number.isInteger(i.quote.no))
   return items
 }
 export function merge(from:Entries,into:Entries){

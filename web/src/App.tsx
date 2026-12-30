@@ -71,7 +71,7 @@ export default function App() {
   const favVachs = useFavVachs()
   const [sideFeedback, setSideFeedback] = useState(false)
   const book = readBook()
-  useEffect(() => void (document.title = yg?"યોગી ગીતા":book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : book === "sd" ? "સત્સંગ દીક્ષા · Satsang Diksha" : "અમૃત બિંદુ · Amrut Bindu"), [book,yg])
+  useEffect(() => void (document.title = yg?"યોગી ગીતા":book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : book === "bv" ? "બ્રહ્મવિદ્યાનો પાઠ · Brahmavidya" : book === "sd" ? "સત્સંગ દીક્ષા · Satsang Diksha" : "અમૃત બિંદુ · Amrut Bindu"), [book,yg])
   // Saved shows the book you're in; "બધાં" shows them all (saved quotes keep their full text, so the other books needn't load)
   const [savedBook, setSavedBook] = useState<BookId | "all">(book)
   // Sidebar can fold to an icon rail. First visit: folded on short screens (a phone turned sideways), open otherwise; then your choice is kept.
@@ -154,9 +154,10 @@ export default function App() {
   const found = useMemo(() => yg && q ? {topics:topics.filter(t=>t.includes(q)),subs:[],results:unique.filter(it=>it.quote.text.includes(q)).map(it=>({...it,where:[it.topic]}))} : (data && searching ? search(data, q, quoteKey) : null), [data, q, searching])
   // by name only: a topic isn't a match because one of its quotes has the word (the quote itself is in the results)
   const visibleTopics = found ? found.topics : q ? topics.filter((t) => matches(t, q)) : topics
+  const todayCount = data && !yg ? todays(data).length : TODAY_COUNT
   const pickerItems = [TODAY, SAVED, ...topics]
   const savedCount = yg?saved.filter(it=>it.quote.vachno<0).length:saved.length + lists.reduce((n, l) => n + l.items.length, 0)
-  const pickerCount = (t: string) => (t === TODAY ? TODAY_COUNT : t === SAVED ? savedCount : data ? total(data[t]) : 0)
+  const pickerCount = (t: string) => (t === TODAY ? todayCount : t === SAVED ? savedCount : data ? total(data[t]) : 0)
 
   if(yg && (urlRoute.t==="topics"||urlRoute.t==="saved"))return <YogiIndex saved={urlRoute.t==="saved"}/>
   return (
@@ -194,7 +195,7 @@ export default function App() {
           <BookSwitch />
           <div className="relative isolate">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <SearchInput value={query} onChange={setQuery} placeholder={`વિષય કે ${L().one} શોધો…`} className="h-9 pl-8" />
+            <SearchInput value={query} onChange={setQuery} placeholder={`${book === "bv" ? "વર્ષ" : "વિષય"} કે ${L().one} શોધો…`} className="h-9 pl-8" />
           </div>
         </div>
         <ScrollArea className="min-h-0 flex-1">
@@ -203,7 +204,7 @@ export default function App() {
               <>
                 <SideLink t={HOME} current={current} icon={<House className="size-4" />} label="હોમ" />
                 <SideLink t={VACHS} current={vachNo(current) ? VACHS : current} icon={<ScrollText className="size-4" />} label={L().tab} />
-                <SideLink t={TODAY} current={current} icon={<CalendarDays className="size-4" />} label={L().today} count={TODAY_COUNT} />
+                <SideLink t={TODAY} current={current} icon={<CalendarDays className="size-4" />} label={L().today} count={todayCount} />
                 <SideLink t={SAVED} current={current} icon={<Bookmark className="size-4" />} label="સાચવેલાં" count={savedCount} />
                 {/* your lists, right under Saved (Favorites first) */}
                 {[...(saved.length ? [{ name: FAV, n: saved.length }] : []), ...lists.map((l) => ({ name: l.name, n: l.items.length }))].map((l) => {
@@ -241,9 +242,9 @@ export default function App() {
       <main className="min-h-0 flex-1 overflow-y-auto pr-[env(safe-area-inset-right,0px)] pb-[calc(3.6rem+var(--tab-bottom))] md:pb-0">
         {!data ? (
           <LoadingSkeleton />
-        ) : current === TOPICS && !searching ? (
+        ) : current === TOPICS && !searching && book !== "bv" ? (
           <TopicsPage data={data} />
-        ) : current === VACHS && !searching ? (
+        ) : (current === VACHS || current === TOPICS) && !searching ? (
           <VachPage byVach={byVach} />
         ) : searching || current === HOME ? (
           <Home yogi={yg?{daily:dailyItems(),link:ygLink,names}:undefined} data={data} byVach={byVach} unique={unique} query={query} setQuery={setQuery} topics={visibleTopics} found={found} savedCount={savedCount} />

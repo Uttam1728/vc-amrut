@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { pdfFile, printPdf, sharePdf, wantsPdfFile } from "@/lib/print"
 import { quoteCode } from "@/lib/quoteLinks"
 import { type Item, type Route, type BookId, reorderList, reorderSaved, linkTo, nav, quoteKey } from "@/lib/store"
-import { type Section, TODAY, FAV, SAVED, ALL, VACHS, isPrakaran, vachNo, vachLabel, setLastVach, refName, titles, vachUrl, sectionCount, useDesktop, isSD, L, parts, prakaranRoute } from "@/lib/data"
+import { type Section, TODAY, FAV, SAVED, ALL, VACHS, isPrakaran, vachNo, vachLabel, setLastVach, refName, titles, vachUrl, sectionCount, useDesktop, isSD, isBV, dayOf, L, parts, prakaranRoute } from "@/lib/data"
 import { HeaderButtons } from "@/features/nav"
 import { Picker, SheetPicker } from "@/features/pickers"
 import { QuoteCard } from "@/features/quote-card"
@@ -38,10 +38,11 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
   const meta =
     title === TODAY ? new Date().toLocaleDateString("gu-IN-u-nu-gujr", { day: "numeric", month: "long", year: "numeric" })
     : vno ? (chapter ? `${allCount} ${L().unit}` : `${vachTitle} · ${sections.length} વિષય · ${allCount} ${L().unit}`)
-    : `${sections.length === 1 && isSD(sections[0].items?.[0]?.quote.vachno ?? 0) ? sections[0].name : `${sections.length} ${L().sub}`} · ${sectionCount(sections)} ${L().unit}`
+    : `${sections.length === 1 && (isSD(sections[0].items?.[0]?.quote.vachno ?? 0) || isBV(sections[0].items?.[0]?.quote.vachno ?? 0)) ? sections[0].name : `${sections.length} ${L().sub}`} · ${sectionCount(sections)} ${L().unit}`
   const subLabel = title === SAVED ? "યાદી" : vno ? "વિષય" : L().sub
   // the line under the reference on each card, same on phone and desktop: what the picker doesn't already say
   const cardLabel = (it: Item) =>
+    isBV(it.quote.vachno) ? (title === TODAY || title === SAVED ? it.topic : dayOf(it.quote.no)) :
     vno ? (sub ? it.sub : `${it.topic} › ${it.sub}`) : title === SAVED || (title === TODAY && !sub) ? `${it.topic} › ${it.sub}` : sub ? undefined : it.sub
   // Swamini Vato cards already hold the whole vat, so there's no "read in full" link
   const fullText = vno > 0 && !chapter && (
@@ -93,14 +94,14 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
           <p className="truncate text-base font-semibold tracking-tight">
             {L().today} <span className="font-normal text-muted-foreground">· {new Date().toLocaleDateString("gu-IN-u-nu-gujr", { day: "numeric", month: "long" })}</span>
           </p>
-        ) : chapter && isSD(vno) ? (
-          <SheetPicker asTitle label="શ્લોક" items={parts().map(([n]) => n)} value={heading} onChange={(n) => nav({ t: prakaranRoute(parts().find(([x]) => x === n)![1]) })} count={() => null} />
+        ) : chapter && (isSD(vno) || isBV(vno)) ? (
+          <SheetPicker asTitle label={isBV(vno) ? "વર્ષ" : "શ્લોક"} items={parts().map(([n]) => n)} value={heading} onChange={(n) => nav({ t: prakaranRoute(parts().find(([x]) => x === n)![1]) })} count={() => null} />
         ) : vno ? (
           <div className="flex min-w-0 items-center"><p className="min-w-0 truncate text-base font-semibold tracking-tight">
             {chapter ? heading : vachFull} {!chapter && <span className="font-normal text-muted-foreground">· {vachTitle}</span>}
           </p></div>
         ) : (
-          <SheetPicker asTitle label="વિષય" items={pickerItems} value={title} onChange={(t) => location.pathname==="/yogi-gita" ? location.replace("/yogi-gita?deck="+pickerItems.indexOf(t)+(history.state?.fromReaderList?"&fromList":"")) : nav({ t })} count={pickerCount} />
+          <SheetPicker asTitle label={L().unit === "પાઠ" ? "વર્ષ" : "વિષય"} items={pickerItems} value={title} onChange={(t) => location.pathname==="/yogi-gita" ? location.replace("/yogi-gita?deck="+pickerItems.indexOf(t)+(history.state?.fromReaderList?"&fromList":"")) : nav({ t })} count={pickerCount} />
         )}
         </div>
         <div className="flex shrink-0 items-center">{fullText}{pdfButton}<HeaderButtons /></div>
@@ -183,7 +184,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
           )}
         </header>
         {empty ?? <DesktopList sections={sections} shown={shown} target={target}
-          label={cardLabel}
+          label={(it) => (isBV(it.quote.vachno) && title !== TODAY && title !== SAVED ? undefined : cardLabel(it))} // the reference already has the date
           single={!!sub || sections.length === 1} />}
         {sub && (
           <nav className="mt-16 grid grid-cols-2 gap-3 border-t pt-8">
@@ -265,7 +266,7 @@ function PdfButton({ onExport, labelled }: { onExport: () => Promise<void | File
   )
 }
 
-const BOOK_NAMES = { vach: "વચનામૃત", sv: "સ્વામીની વાતો", sd: "સત્સંગ દીક્ષા" }
+const BOOK_NAMES = { vach: "વચનામૃત", sv: "સ્વામીની વાતો", sd: "સત્સંગ દીક્ષા", bv: "બ્રહ્મવિદ્યાનો પાઠ" }
 
 /** Saved: બધાં / વચનામૃત / સ્વામીની વાતો / સત્સંગ દીક્ષા — starts on the book you're in; only changes this list. */
 function SavedFilter({ value: [on, set] }: { value: [BookId | "all", (b: BookId | "all") => void] }) {

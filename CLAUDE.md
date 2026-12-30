@@ -4,7 +4,7 @@ This app shows quotes ("amrut bindu") from the Vachanamrut as swipeable cards, g
 
 ## Rules (from the user)
 - **Never deploy until the user says "deploy".** On "deploy": checks → build → deploy → commit → push (commands: `PROJECT_NOTES.md` → Commands).
-- One accent colour per book: Vachanamrut saffron, Swamini Vato honey, Satsang Diksha brick red, Yogi Gita blue; ♥ stays rose. No other colours.
+- One accent colour per book: Vachanamrut saffron, Swamini Vato honey, Satsang Diksha brick red, Yogi Gita blue, Brahmavidya teal; ♥ stays rose. No other colours.
 - Ask before big design choices: recommendation + 2–4 options.
 
 `PROJECT_NOTES.md` (git-ignored, so search skips it; open it by path) holds data notes, what's built, decisions and commands. Don't read it whole: open only the section you need (Data · What's built · Decisions & reasons · Commands · Promo video · Open / ideas).

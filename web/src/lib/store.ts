@@ -2,8 +2,9 @@
 import { useSyncExternalStore } from "react"
 import { SV_BASE } from "./vato"
 import { SD_BASE } from "./diksha"
+import { BV_BASE } from "./brahmavidya"
 
-export type Quote = { no: number; vach: string; vachno: number; text: string; shlok?: string } // shlok: Satsang Diksha only, one line of verse per line
+export type Quote = { no: number; vach: string; vachno: number; text: string; shlok?: string; ink?: [number, number] } // ink: Brahmavidya only, the handwriting picture's width and height; shlok: Satsang Diksha only, one line of verse per line
 export type Item = { topic: string; sub: string; quote: Quote }
 
 function store<T>(event: string, read: () => T) {
@@ -65,11 +66,11 @@ export const setTextSize = (n: number) => {
 }
 
 // ── Which book: Vachanamrut, Swamini Vato or Satsang Diksha. The whole app follows it (main.tsx remounts App on a switch). ──
-export type BookId = "vach" | "sv" | "sd"
-const asBook = (b: string | null): BookId => (b === "sv" || b === "sd" ? b : "vach")
+export type BookId = "vach" | "sv" | "sd" | "bv"
+const asBook = (b: string | null): BookId => (b === "sv" || b === "sd" || b === "bv" ? b : "vach")
 export const readBook = (): BookId => asBook(localStorage.getItem("book"))
 /** Which book a quote is from, by its number (Yogi Gita's are negative). */
-export const bookOf = (vachno: number): BookId => (vachno > SD_BASE ? "sd" : vachno > SV_BASE ? "sv" : "vach")
+export const bookOf = (vachno: number): BookId => (vachno > BV_BASE ? "bv" : vachno > SD_BASE ? "sd" : vachno > SV_BASE ? "sv" : "vach")
 const bookStore = store("bookchange", readBook)
 export const useBook = bookStore.use
 export const setBook = (b: BookId) => void (b !== readBook() && (localStorage.setItem("book", b), bookStore.emit()))
@@ -167,6 +168,7 @@ export const toggleInList = (name: string, item: Item) =>
 /** What goes with the picture card: a friendly note + the link (the card itself carries the quote). */
 export const shareNote = (topic: string, book: BookId | "yg" = readBook()) =>
   book === "yg" ? `યોગી ગીતા · ${topic} અહીં વાંચો 👉` :
+  book === "bv" ? `મહંત સ્વામી મહારાજનો આ બ્રહ્મવિદ્યાનો પાઠ મને ગમ્યો. તમે પણ અહીં વાંચી શકો 👉` :
   book === "sd" ? `"${topic}" વિષય પર સત્સંગ દીક્ષાનો આ શ્લોક મને ગમ્યો. તમે પણ અહીં વાંચી શકો 👉` :
   book === "sv" ? `"${topic}" વિષય પર સ્વામીની વાતોની આ વાત મને ગમી. તમે પણ અહીં વાંચી શકો 👉`
     : `"${topic}" વિષય પર વચનામૃતનું આ અમૃત બિંદુ મને ગમ્યું. તમે પણ અહીં વાંચી શકો 👉`

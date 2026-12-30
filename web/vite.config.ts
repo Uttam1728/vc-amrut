@@ -13,7 +13,8 @@ import { defineConfig, type Plugin } from 'vite'
 function precacheList(): Plugin {
   // Font subsets for scripts the app never shows (Cyrillic, Vietnamese, Greek) aren't saved; the browser fetches them online if ever needed.
   // Keep original photos available online, cache only their WebP copies.
-  const skip = /^(?:img\/[^/]+|yogi-cover|yogi-pages\/\d+)\.jpg$|(^|\/)(sw\.js|_headers|_redirects)$|\.map$|-(cyrillic|vietnamese|greek)(-ext)?-wght/
+  // Brahmavidya's handwriting is saved only once that book is opened (library.ts keepInk).
+  const skip = /^brahmavidya\/|^(?:img\/[^/]+|yogi-cover|yogi-pages\/\d+)\.jpg$|(^|\/)(sw\.js|_headers|_redirects)$|\.map$|-(cyrillic|vietnamese|greek)(-ext)?-wght/
   return {
     name: 'precache-list',
     apply: 'build',
@@ -25,7 +26,7 @@ function precacheList(): Plugin {
       // Keep plain JSON for the initial visit and browsers without native decompression.
       // Generate the alternatives after walking dist so only one copy is cached.
       // Use .bin because servers may decode .gz before it reaches Cache Storage.
-      for (const name of ['subtopics.json', 'vato.json', 'diksha.json']) {
+      for (const name of ['subtopics.json', 'vato.json', 'diksha.json', 'brahmavidya.json']) {
         const file = path.join(dist, name)
         writeFileSync(file + '.bin', gzipSync(readFileSync(file), { level: 9 }))
       }
@@ -41,7 +42,7 @@ function precacheList(): Plugin {
       writeFileSync(page, readFileSync(page, 'utf8').replace('</head>', meta + '</head>'))
       const urls = ['/', ...files.filter((f) => f !== 'index.html').map((f) => `/${f}`)]
       // After the stamp: these must be the exact bytes that get deployed.
-      const saved = [...urls, '/subtopics.json.bin', '/vato.json.bin', '/diksha.json.bin']
+      const saved = [...urls, '/subtopics.json.bin', '/vato.json.bin', '/diksha.json.bin', '/brahmavidya.json.bin']
       const integrity = Object.fromEntries(saved.map((u) => [u, 'sha256-' + createHash('sha256').update(readFileSync(path.join(dist, u === '/' ? 'index.html' : u))).digest('base64')]))
       const sw = path.join(dist, 'sw.js')
       const src = readFileSync(sw, 'utf8')

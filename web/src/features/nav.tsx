@@ -7,8 +7,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { GlassLens } from "@/components/liquid-glass/glass-lens"
 import { GlassPanelLayer } from "@/components/glass"
-import { setTextSize, linkTo, toggleTheme, useDark, useTextSize, TEXT_SIZES, toggleGlass, useGlass, useBook } from "@/lib/store"
+import { setTextSize, linkTo, toggleTheme, useDark, useTextSize, TEXT_SIZES, toggleGlass, useGlass, useBook, readBook } from "@/lib/store"
 import { HOME, TOPICS, TODAY, SAVED, VACHS, vachNo, L, guDigits } from "@/lib/data"
+import { Portrait, isFace } from "@/features/portrait"
 import { BOOK_CARDS } from "@/lib/books"
 import { type Book, load, selectBook } from "../library"
 import { ReminderSwitch } from "@/features/reminder"
@@ -17,13 +18,15 @@ import { ReminderSwitch } from "@/features/reminder"
 export function TabBar({ current }: { current: string }) {
   // Each tab is highlighted only where it leads: Home = the home page, Topics = any topic you're reading.
   // Today lives on Home (the carousel), so Home stays lit there.
-  const active = current === HOME || current === SAVED ? current : current === TODAY ? (location.pathname==="/yogi-gita"?VACHS:HOME) : current === VACHS || vachNo(current) ? VACHS : TOPICS
-  const tabs = [
+  // Brahmavidya has three tabs: its topics are the years, and the lesson list is already split by year.
+  const bv = location.pathname !== "/yogi-gita" && readBook() === "bv"
+  const active = current === HOME || current === SAVED ? current : current === TODAY ? (location.pathname==="/yogi-gita"?VACHS:HOME) : current === VACHS || vachNo(current) ? VACHS : bv ? VACHS : TOPICS
+  const tabs = ([
     [HOME, House, "હોમ"],
     [TOPICS, BookOpen, location.pathname==="/yogi-gita"?"વિભાગો":"વિષયો"],
     [VACHS, location.pathname==="/yogi-gita"?CalendarDays:ScrollText, L().tab],
     [SAVED, Bookmark, "સાચવેલાં"],
-  ] as const
+  ] as const).filter(([t]) => !(bv && t === TOPICS))
   const glass = useGlass()
   // Liquid glass (⚙): the bar is a pane of glass and the selection travels as a lens.
   if (glass)
@@ -185,9 +188,10 @@ function GlassSwitch() {
 /** Each book's picture on its card: how tall it is drawn, how far it is moved, so the face stays whole and clear of the name. */
 const COVER = {
   vach: { src: "/img/sabha.webp", bg: "from-[#6d2f12] to-[#a8551f]", style: { height: "100%", width: "44%", right: 0, top: 0, objectFit: "cover", objectPosition: "88% center" } },
-  sv: { src: "/img/gunatitanand.webp", bg: "from-[#5d431f] to-[#86612f]", style: { height: "112%", right: 0, top: "0%" } },
-  yg: { src: "/yogi-cover.webp", bg: "from-[#1d4a68] to-[#3f8fc0]", style: { height: "150%", right: "-12%", top: "-28%" } },
-  sd: { src: "/img/mahant-swami.webp", bg: "from-[#552f23] to-[#7a4635]", style: { height: "150%", right: "-6%", top: "-2%" } },
+  sv: { src: "", bg: "from-[#5d431f] to-[#86612f]", style: {} }, // sv, yg, bv: portrait.tsx
+  yg: { src: "", bg: "from-[#00527a] to-[#128dc5]", style: {} },
+  sd: { src: "/img/diksha-title.webp", bg: "from-[#7a2a24] to-[#d41f45] to-46%", style: { height: "112%", right: 0, top: "-6%", maskImage: "none", maxWidth: "56%", objectFit: "contain" } },
+  bv: { src: "", bg: "from-[#0f4746] to-[#2f8481]", style: {} },
 } as const
 
 /**
@@ -212,9 +216,9 @@ export function BookSwitch({ onImage, className }: { onImage?: boolean; classNam
         const c = COVER[b.id], on = b.id === book
         return (
           <button key={b.id} aria-pressed={on} onPointerDown={() => void load(b.id).catch(() => {})} onClick={() => choose(b.id)}
-            className={cn("press relative isolate shrink-0 overflow-hidden rounded-2xl bg-gradient-to-r text-left text-white", c.bg,
-              small ? "h-20" : "h-[6.25rem] short:h-20 [@media(max-height:600px)]:h-20", on && "outline-3 outline-offset-2 outline-saffron")}>
-            <img src={c.src} alt="" className="absolute -z-10 max-w-none [mask-image:linear-gradient(to_right,transparent,black_38%)]" style={{ width: "auto", ...c.style }} />
+            className={cn("book-band press relative isolate shrink-0 overflow-hidden rounded-2xl bg-gradient-to-r text-left text-white", c.bg,
+              small ? "h-20" : "h-[6.25rem] short:h-20 [@media(max-height:700px)]:h-20", on && "outline-3 outline-offset-2 outline-saffron")}>
+            {isFace(b.id) ? <span className="absolute inset-0 -z-10"><Portrait book={b.id} /></span> : <img src={c.src} alt="" className="absolute -z-10 max-w-none [mask-image:linear-gradient(to_right,transparent,black_38%)]" style={{ width: "auto", ...c.style }} />}
             <span className="block max-w-[62%] pl-4">
               <span className={cn("flex items-center gap-1.5 font-serif leading-snug font-semibold", small ? "text-base" : "text-lg")}>
                 {b.name}{on && <Check className="size-5 shrink-0 text-[#ffcf7b]" strokeWidth={3} />}

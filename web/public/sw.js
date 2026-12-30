@@ -11,7 +11,7 @@ const PRECACHE = []
 const INTEGRITY = {}
 const CACHE = `vq-${VERSION}`
 
-const books = new Set(["/subtopics.json", "/vato.json", "/diksha.json"])
+const books = new Set(["/subtopics.json", "/vato.json", "/diksha.json", "/brahmavidya.json"])
 const nativeGzip = typeof DecompressionStream === "function"
 function cachePath(path) {
   return nativeGzip && books.has(path) ? path + ".bin" : path
@@ -39,6 +39,18 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url)
   if (req.method !== "GET" || url.origin !== location.origin) return
   if (url.searchParams.has("check") || url.pathname.startsWith("/api/")) return // update check and feedback: network only
+
+  // Brahmavidya's handwriting: its own cache, kept across app updates (library.ts fills it once the book is opened).
+  if (url.pathname.startsWith("/brahmavidya/")) {
+    e.respondWith((async () => {
+      const ink = await caches.open("ink-1"), hit = await ink.match(req)
+      if (hit) return hit
+      const res = await fetch(req)
+      if (res.ok && res.headers.get("content-type")?.startsWith("image/")) ink.put(req, res.clone()).catch(() => {})
+      return res
+    })())
+    return
+  }
 
   e.respondWith((async () => {
     const cache = await caches.open(CACHE)

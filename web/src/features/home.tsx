@@ -19,6 +19,7 @@ import { type Data, TOPICS, TODAY, todays, SAVED, VACHS, vachRoute, vachNo, vach
 import { HeaderButtons, BookSwitch } from "@/features/nav"
 import { ReminderCard } from "@/features/reminder"
 import { QuoteCard, DrawnCheck, FeedbackSheet, Shlok } from "@/features/quote-card"
+import { Ink, Portrait, isFace } from "@/features/portrait"
 
 const appVersion = document.querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content
 
@@ -29,8 +30,9 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, yog
   const q = query.trim()
   const todayList = yogi?.daily ?? todays(data)
   const lastYogi=yogi&&unique.find(it=>it.quote.vach===localStorage.ygLast)
-  const browse=yogi?"/yogi-gita#topics":linkTo({t:TOPICS})
+  const browse=yogi?"/yogi-gita#topics":linkTo({t:readBook()==="bv"?VACHS:TOPICS})
   const book = yogi ? "yg" : readBook(), sv = book !== "vach" // sv: a portrait on the banner instead of the painting
+  const topicWord = book === "bv" ? "વર્ષ" : "વિષય"
   const img = images()
   const picks = useMemo(() => [...Object.keys(data)].sort(() => Math.random() - 0.5).slice(0, 4),[data])
   // six Vachanamruts to try — only ones with a few amrut bindu, so the deck isn't nearly empty
@@ -42,20 +44,22 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, yog
   return (
     <div data-edition={book} data-search={!!q} className="newhome mx-auto max-w-5xl px-4 pb-10 md:px-10 md:py-10">
       {/* banner: the Vachanamrut being spoken / Gunatitanand Swami — tells a first-time reader what this is */}
-      <header className={cn("relative -mx-4 overflow-hidden rounded-b-3xl md:mx-0 md:rounded-3xl", yogi ? "bg-[#12344e]" : book === "sd" ? "bg-[linear-gradient(260deg,#2b1711_0%,#7a4635_45%,#8a5c4d_100%)]" : sv && "bg-[linear-gradient(260deg,#2e2010_0%,#86612f_45%,#957448_100%)]")}>
-        <img hidden={sv} src="/img/sabha.webp" alt="વચનામૃત" className="h-52 w-full object-cover object-[65%_35%] md:h-80" />
-        <img hidden={book !== "sd"} src="/img/mahant-swami.webp" alt="મહંત સ્વામી મહારાજ" className="ml-auto h-52 w-[62%] object-cover object-[78%_0%] [mask-image:linear-gradient(to_left,black_60%,transparent_100%)] md:h-80 md:w-[48%]" />
-        <img hidden={book !== "sv"} src="/img/gunatitanand.webp" alt="અક્ષરબ્રહ્મ ગુણાતીતાનંદ સ્વામી" className="ml-auto h-52 w-auto max-w-[70%] object-cover object-[50%_20%] [mask-image:linear-gradient(to_left,black_45%,transparent_98%)] md:h-80" />
-        <img hidden={!yogi} src="/yogi-cover.webp" alt="યોગીજી મહારાજ" className="ml-auto h-52 w-[78%] -mr-9 object-cover object-[30%_45%] [mask-image:linear-gradient(to_left,black_60%,transparent_100%)] md:h-80"/>
+      <header className={cn("relative -mx-4 overflow-hidden rounded-b-3xl md:mx-0 md:rounded-3xl", sv && "book-band", {
+        vach: "", yg: "bg-gradient-to-r from-[#00527a] to-[#128dc5]", sv: "bg-gradient-to-r from-[#5d431f] to-[#86612f]",
+        sd: "bg-gradient-to-r from-[#7a2a24] to-[#d41f45] to-43%", bv: "bg-gradient-to-r from-[#0f4746] to-[#2f8481]" }[book])}>
+        {!sv && <img src="/img/sabha.webp" alt="વચનામૃત" className="h-52 w-full object-cover object-[65%_35%] md:h-80" />}
+        {sv && <div className="band relative h-52 md:h-80">{isFace(book) ? <Portrait book={book} banner /> :
+          <img src="/img/diksha-title.webp" alt="સત્સંગ દીક્ષા" className="absolute right-0 bottom-0 max-w-none" style={{ height: "auto", minHeight: 0, width: "min(56%, 24rem)" }} />}</div>}
         <div className={cn("absolute inset-0", sv ? "bg-gradient-to-t from-black/45 to-transparent" : "bg-gradient-to-t from-black/80 via-black/25 to-transparent")} />
-        <BookSwitch onImage className="absolute top-[calc(env(safe-area-inset-top,0px)+0.75rem)] left-3 md:hidden" />
-        <div className="absolute right-2 top-[calc(env(safe-area-inset-top,0px)+0.5rem)] rounded-full bg-background/60 backdrop-blur-md md:hidden">
-          <HeaderButtons themeOnly onImage />
+        {/* side by side, so neither ever covers a face */}
+        <div className="absolute top-[calc(env(safe-area-inset-top,0px)+0.75rem)] left-3 flex items-center gap-1.5 md:hidden">
+          <BookSwitch onImage />
+          <div className="rounded-full bg-black/60 backdrop-blur-md [&_button]:text-white"><HeaderButtons themeOnly onImage /></div>
         </div>
         <div className={cn("absolute bottom-2 md:bottom-6", sv ? "right-[38%] left-4 md:left-8" : "inset-x-4 md:inset-x-8")}>
           <p className="text-xs font-medium text-white/80">{new Date().toLocaleDateString("gu-IN-u-nu-gujr", { weekday: "long", day: "numeric", month: "long" })}</p>
-          <h1 className={cn("mt-1 tracking-tight text-white drop-shadow", sv ? "font-display text-4xl leading-tight md:text-6xl" : "font-serif text-3xl font-semibold md:text-5xl")}>{L().name}</h1>
-          <p className="mt-1 hidden text-sm text-white/75 tabular-nums md:block">{guDigits(Object.keys(data).length)} વિષય · {guDigits(unique.length)} {L().unit}</p>
+          <h1 className={cn("mt-1 tracking-tight text-white drop-shadow", book === "bv" ? "font-display text-[1.7rem] leading-tight whitespace-nowrap md:text-6xl" : sv ? "font-display text-4xl leading-tight md:text-6xl" : "font-serif text-3xl font-semibold md:text-5xl")}>{L().name}</h1>
+          <p className="mt-1 hidden text-sm text-white/75 tabular-nums md:block">{guDigits(Object.keys(data).length)} {topicWord} · {guDigits(unique.length)} {L().unit}</p>
         </div>
       </header>
 
@@ -63,7 +67,7 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, yog
       <div className="home-search relative mt-2 z-10 pb-1 md:hidden">
         <div className="relative isolate">
           {query?<button className="absolute left-0 z-10 grid size-11 place-items-center" aria-label="શોધ બંધ કરો" onClick={()=>setQuery("")}><BackIcon className="size-5"/></button>:<Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />}
-          <SearchInput value={query} onChange={setQuery} placeholder={yogi?"વિભાગ કે શબ્દ શોધો…":`વિષય કે ${L().one} શોધો…`} className="h-11 rounded-xl pl-9" />
+          <SearchInput value={query} onChange={setQuery} placeholder={yogi?"વિભાગ કે શબ્દ શોધો…":`${topicWord} કે ${L().one} શોધો…`} className="h-11 rounded-xl pl-9" />
         </div>
       </div>
 
@@ -79,12 +83,12 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, yog
             {yogi ? <QuickLink href={lastYogi?yogi.link(lastYogi):browse} icon={<History className="size-[18px]" />} label={lastYogi?"આગળ વાંચો":"વાંચવાનું શરૂ કરો"} sub={lastYogi?.topic??"૬ વિભાગ"}/> : lastTopic && (lastTopic === SAVED || lastTopic === TODAY || vachNo(lastTopic) || lastTopic in data) ? (
               <QuickLink href={linkTo({ t: lastTopic, s: last.get("s") ?? undefined, q: Number(last.get("q")) || undefined })} icon={<History className="size-[18px]" />} label="આગળ વાંચો" sub={vachNo(lastTopic) ? vachLabel(vachNo(lastTopic))[0] : lastTopic.split(" · ")[0]} />
             ) : (
-              <QuickLink href={browse} icon={<History className="size-[18px]" />} label="વાંચવાનું શરૂ કરો" sub={`${guDigits(Object.keys(data).length)} વિષય`} />
+              <QuickLink href={browse} icon={<History className="size-[18px]" />} label="વાંચવાનું શરૂ કરો" sub={`${guDigits(Object.keys(data).length)} ${topicWord}${book === "bv" ? ` · ${guDigits(unique.length)} પાઠ` : ""}`} />
             )}
           </div>
           {sv && <div className="home-topics">
-            <a href={browse}>{yogi?"વિભાગો":"વિષયો"} ›</a>
-            {(yogi?["જીવન ભાવના","પ્રાર્થના","હૃદયની વાતો"]:book==="sd"?["પરિવાર","સદાચાર","સંગ શુદ્ધિ"]:["સેવા","ઉપાસના","અંતર્દૃષ્ટિ"]).filter(t=>data[t]).map(t=><a key={t} href={yogi?"/yogi-gita?deck="+yogi.names.indexOf(t):linkTo({t})}>{t}</a>)}
+            <a href={browse}>{yogi?"વિભાગો":book==="bv"?"વર્ષ":"વિષયો"} ›</a>
+            {(yogi?["જીવન ભાવના","પ્રાર્થના","હૃદયની વાતો"]:book==="bv"?Object.keys(data).slice(0,3):book==="sd"?["પરિવાર","સદાચાર","સંગ શુદ્ધિ"]:["સેવા","ઉપાસના","અંતર્દૃષ્ટિ"]).filter(t=>data[t]).map(t=><a key={t} href={yogi?"/yogi-gita?deck="+yogi.names.indexOf(t):linkTo({t})}>{t}</a>)}
           </div>}
         </div>
       )}
@@ -104,7 +108,7 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, yog
       {topics.length > 0 && (
         <>
           <h3 className="mt-5 mb-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {yogi ? (q?"વિભાગો":"આજે વાંચવા જેવા વિભાગો") : q ? `વિષયો · ${topics.length}` : "આજે વાંચવા જેવા વિષયો"}
+            {yogi ? (q?"વિભાગો":"આજે વાંચવા જેવા વિભાગો") : q ? `વિષયો · ${topics.length}` : book === "bv" ? "આજે વાંચવા જેવાં વર્ષ" : "આજે વાંચવા જેવા વિષયો"}
           </h3>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
             {(q ? topics : picks).map((t, n) => (
@@ -113,7 +117,7 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, yog
                 style={{ animationDelay: `${Math.min(n * 12, 240)}ms` }}
                 className="subject-tile press enter flex min-h-20 flex-col justify-between gap-2 rounded-2xl border bg-card p-3.5 transition-colors duration-150 hover:border-saffron/40">
                 <span className="text-base leading-snug font-medium">{t}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{guDigits(yogi||book==="sd"?(data[t][0].count??0):data[t].length)} {yogi||book==="sd"?"કાર્ડ":L().sub}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{guDigits(yogi||book==="sd"||book==="bv"?(data[t][0].count??0):data[t].length)} {book==="bv"?"પાઠ":yogi||book==="sd"?"કાર્ડ":L().sub}</span>
               </a>
               </GlassTile>
             ))}
@@ -122,7 +126,7 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, yog
             <GlassTile>
             <a href={browse}
               className="press group mt-3 flex items-center justify-center gap-1.5 rounded-2xl border border-dashed py-3.5 text-sm font-medium text-saffron transition-colors duration-150 hover:border-saffron/50">
-              {yogi?"બધા ૬ વિભાગો જુઓ":<>બધા {guDigits(Object.keys(data).length)} વિષયો જુઓ</>}
+              {yogi?"બધા ૬ વિભાગો જુઓ":book==="bv"?<>બધાં {guDigits(Object.keys(data).length)} વર્ષ જુઓ</>:<>બધા {guDigits(Object.keys(data).length)} વિષયો જુઓ</>}
               <ChevronRight className="size-4 transition-transform duration-200 ease-(--ease-out) group-hover:translate-x-0.5" />
             </a>
             </GlassTile>
@@ -170,6 +174,12 @@ export function Home({ data, byVach, unique, query, setQuery, topics, found, yog
               <h2 className="mt-2 font-serif text-2xl font-semibold tracking-tight">બ્રહ્મસ્વરૂપ યોગીજી મહારાજની યોગી ગીતા</h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">યોગીજી મહારાજનો હસ્તલિખિત પત્ર, સૂનૃતના સાત મુદ્દા, મહેળાવમાં કરેલી પ્રાર્થના, જીવન ભાવના અને હૃદયની વાતો અહીં વાંચી શકો છો. નિવેદનમાં પ્રમુખસ્વામી મહારાજ અને યોગીજી મહારાજના આશીર્વાદ પત્રો છે.</p>
               <a className="mt-2 block text-sm text-saffron" href="https://www.anirdesh.com/yogi-gita/">મૂળ ગ્રંથ · અનિર્દેશ ↗</a>
+            </>) : book === "bv" ? (<>
+              <h2 className="mt-2 font-serif text-2xl font-semibold tracking-tight">મહંત સ્વામી મહારાજના હસ્તાક્ષરમાં બ્રહ્મવિદ્યાનો પાઠ</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                ધનુર્માસમાં (૧૬ ડિસેમ્બરથી ૧૪ જાન્યુઆરી) મહંત સ્વામી મહારાજ રોજ એક પાઠ લખે છે. અહીં {guDigits(Object.keys(data).length)} વર્ષના {guDigits(unique.length)} પાઠ તેમના હસ્તાક્ષર અને છાપેલા અક્ષરમાં છે.
+                મૂળ: baps.org · © BAPS સ્વામિનારાયણ સંસ્થા
+              </p>
             </>) : book === "sd" ? (<>
               <h2 className="mt-2 font-serif text-2xl font-semibold tracking-tight">મહંત સ્વામી મહારાજ રચિત સત્સંગ દીક્ષા</h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
@@ -284,7 +294,7 @@ export function ShareAppButton({ compact }: { compact?: boolean }) {
   const [copied, setCopied] = useState(false)
   const yg=location.pathname==="/yogi-gita"
   const url = location.origin+(yg?"/yogi-gita":"/")
-  const text = yg?"બ્રહ્મસ્વરૂપ યોગીજી મહારાજની યોગી ગીતા વાંચો 🙏":"વચનામૃત, સ્વામીની વાતો, યોગી ગીતા અને સત્સંગ દીક્ષા — વિષય પ્રમાણે વાંચો, સાચવો અને મિત્રોને મોકલો 🙏"
+  const text = yg?"બ્રહ્મસ્વરૂપ યોગીજી મહારાજની યોગી ગીતા વાંચો 🙏":"વચનામૃત, સ્વામીની વાતો, યોગી ગીતા, સત્સંગ દીક્ષા અને બ્રહ્મવિદ્યાનો પાઠ — વિષય પ્રમાણે વાંચો, સાચવો અને મિત્રોને મોકલો 🙏"
   const go = async () => {
     if (navigator.share && matchMedia("(pointer: coarse)").matches) return void navigator.share({ title: yg?"યોગી ગીતા":"અમૃત બિંદુ", text, url }).catch(() => {})
     await navigator.clipboard?.writeText(`${text}\n${url}`).catch(() => {})
@@ -337,6 +347,7 @@ export function TodayCarousel({ items }: { items: Item[] }) {
         // Satsang Diksha: verse and meaning share one size on wide screens too.
         boxes.forEach(box => {
           const verse = box.previousElementSibling as HTMLElement | null
+          if (verse?.classList.contains("ink-box")) return
           box.style.fontSize = verse ? "calc(22px * var(--ts))" : ""
           box.style.webkitLineClamp = verse ? "unset" : ""
           if (verse) verse.style.fontSize = box.style.fontSize
@@ -348,6 +359,17 @@ export function TodayCarousel({ items }: { items: Item[] }) {
       const ts = parseFloat(getComputedStyle(boxes[0]).getPropertyValue("--ts")) || 1 // textSize is a step number, --ts the multiplier
       boxes.forEach(box => {
         const verse = box.previousElementSibling as HTMLElement | null
+        // Brahmavidya: typed words at the smallest size (18 → 17px); the handwriting takes the room that is left.
+        if (verse?.classList.contains("ink-box")) {
+          box.style.webkitLineClamp = "unset"
+          for (let size = 18; size >= 17; size--) {
+            box.style.fontSize = size * ts + "px"
+            const left = available - box.getBoundingClientRect().height - (box.nextElementSibling?.clientHeight ?? 20) - 22
+            verse.style.setProperty("--max", Math.max(64, left) + "px")
+            if (left >= 96) break
+          }
+          return
+        }
         let lines = 1
         for (let size = 26; ; size--) {
           box.style.fontSize = size * ts + "px"
@@ -422,8 +444,9 @@ export function TodayCarousel({ items }: { items: Item[] }) {
       const k=((i-CLONES)%n+n)%n
       return <a draggable={false} style={{cursor:"inherit"}} key={i} tabIndex={k===at&&i===k+CLONES?0:-1} className="w-full shrink-0 snap-center px-4 py-3" href={it.quote.vachno<0?"/yogi-gita?deck=today&n="+k:linkTo({t:TODAY,q:k+1})}>
       {it.quote.shlok && <Shlok text={it.quote.shlok.split("\n").slice(0, 2).join("\n")} />}
-      <blockquote className="font-serif text-foreground line-clamp-4 font-medium leading-[1.65] text-[length:var(--qs)]">{it.quote.text}</blockquote>
-      <p className="mt-1 text-sm font-medium">{refName(it.quote).replace(/^(વચનામૃત|સ્વામીની વાતો|સત્સંગ દીક્ષા|યોગી ગીતા · )/,"")}</p></a>})}
+      {it.quote.ink && <Ink vachno={it.quote.vachno} size={it.quote.ink} text={it.quote.text} />}
+      <blockquote className={cn("font-serif text-foreground line-clamp-4 font-medium leading-[1.65] text-[length:var(--qs)]", it.quote.ink && "whitespace-pre-line")}>{it.quote.text}</blockquote>
+      <p className="mt-1 text-sm font-medium">{refName(it.quote).replace(/^(વચનામૃત|સ્વામીની વાતો|સત્સંગ દીક્ષા|યોગી ગીતા · |બ્રહ્મવિદ્યાનો (?=પાઠ))/,"")}</p></a>})}
     </div>
     <div className="mx-3 flex items-center border-t py-1 text-foreground">
     <button className="grid place-items-center size-11" aria-label="સાચવો" aria-pressed={liked} onClick={()=>toggleSaved(item)}><Bookmark size={20} fill={liked?"currentColor":"none"}/></button>

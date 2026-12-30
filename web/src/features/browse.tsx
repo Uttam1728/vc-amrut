@@ -49,7 +49,7 @@ const SV_GROUPS: [string, string[]][] = [
  */
 export function TopicsPage({ data }: { data: Data }) {
   const sd = readBook() === "sd"
-  const GROUPS = { vach: TOPIC_GROUPS, sv: SV_GROUPS, sd: SD_GROUPS }[readBook()]
+  const GROUPS = { vach: TOPIC_GROUPS, sv: SV_GROUPS, sd: SD_GROUPS, bv: [] as [string, string[]][] }[readBook()]
   const placed = new Set(GROUPS.flatMap(([, ts]) => ts))
   // Swamini Vato: part 2's kalash (except the three named exactly like a part-1 topic) gather here; Vachanamrut: a safety net
   const others = Object.keys(data).filter((t) => !placed.has(t))
@@ -104,7 +104,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
   return (
     <GroupedPage
       heading={L().name}
-      placeholder={book === "sd" ? "નંબર કે શબ્દ શોધો… (દા.ત. ૨૦)" : sv ? "નંબર કે શબ્દ શોધો… (દા.ત. ૧/૨૦)" : "નંબર કે નામ શોધો… (દા.ત. લોયા ૬)"}
+      placeholder={book === "sd" || book === "bv" ? "નંબર કે શબ્દ શોધો… (દા.ત. ૨૦)" : sv ? "નંબર કે શબ્દ શોધો… (દા.ત. ૧/૨૦)" : "નંબર કે નામ શોધો… (દા.ત. લોયા ૬)"}
       list
       groups={(query) => [
         // your saved ones first (negative = a copy of the row; the book's row keeps the id)
@@ -120,7 +120,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
               <span className="text-xs font-normal text-muted-foreground tabular-nums">{ns.length}</span>
             </h2>
           )
-        const portrait = sv && g % 2 === 1
+        const portrait = sv && (g % 2 === 1 || book === "bv")
         const img = g % 2 ? images().sabha : images().manuscript
         const bindus = ns.reduce((sum, n) => sum + vachCount(byVach, n), 0)
         return (
@@ -137,7 +137,7 @@ export function VachPage({ byVach }: { byVach: ByVach }) {
             </>}
             <div className="absolute inset-x-4 bottom-3">
               <h2 className="font-serif text-xl leading-tight font-semibold tracking-tight md:text-2xl">{name}</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{book === "sd" ? `${guDigits(ns.reduce((n, id) => n + span(id), 0))} શ્લોક` : sv ? `${ns.length} વાતો` : `${ns.length} વચનામૃત · ${bindus} અમૃત બિંદુ`}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{book === "sd" ? `${guDigits(ns.reduce((n, id) => n + span(id), 0))} શ્લોક` : sv ? `${guDigits(ns.length)} ${L().unit}` : `${ns.length} વચનામૃત · ${bindus} અમૃત બિંદુ`}</p>
             </div>
           </div>
         )

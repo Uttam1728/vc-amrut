@@ -33,11 +33,13 @@ function useSaffron(tint: { light: number; dark: number }, rim: number, extra?: 
   const dark = useDark()
   const edition = document.documentElement.dataset.edition
   const c = edition === "yg"
-    ? dark ? {tintColor:"#141c25",rim:"#a3d6f9"} : {tintColor:"#f4faff",rim:"#185f84"}
+    ? dark ? {tintColor:"#0f1d26",rim:"#82d2f8"} : {tintColor:"#f3fafd",rim:"#006a9c"}
     : edition === "sv"
     ? dark ? {tintColor:"#1d1711",rim:"#ecc98a"} : {tintColor:"#fffcf4",rim:"#80561a"}
     : edition === "sd"
     ? dark ? {tintColor:"#1d1613",rim:"#edb79f"} : {tintColor:"#fffaf5",rim:"#7d3520"}
+    : edition === "bv"
+    ? dark ? {tintColor:"#141d1d",rim:"#97d8d3"} : {tintColor:"#f8fdfc",rim:"#13615f"}
     : dark ? SAFFRON.dark : SAFFRON.light
   const t = dark ? tint.dark : tint.light
   // On a light page the lamp's inner shading and bevel read as grey grime: keep the warm light, drop the shade.

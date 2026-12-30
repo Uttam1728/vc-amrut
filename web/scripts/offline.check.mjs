@@ -61,14 +61,14 @@ await check("offline worker has this build's version and file list", () => {
   for (const u of precache) if (u !== "/") assert.ok(existsSync(path.join(dist, u)), `listed but missing: ${u}`)
 })
 await check("compressed books match the original text", () => {
-  for (const name of ["subtopics.json", "vato.json", "diksha.json"]) {
+  for (const name of ["subtopics.json", "vato.json", "diksha.json", "brahmavidya.json"]) {
     const file = path.join(dist, name)
     assert.deepEqual(gunzipSync(readFileSync(file + ".bin")), readFileSync(file))
   }
 })
 await check("every file the app uses is saved for offline", () => {
   const walk = (d) => readdirSync(d).flatMap((f) => (statSync(path.join(d, f)).isDirectory() ? walk(path.join(d, f)) : [path.join(d, f)]))
-  const used = new Set(["/subtopics.json", "/vato.json", "/diksha.json", "/vach.json", "/manifest.webmanifest"])
+  const used = new Set(["/subtopics.json", "/vato.json", "/diksha.json", "/brahmavidya.json", "/vach.json", "/manifest.webmanifest"])
   for (const f of walk(dist).filter((f) => /\.(html|js|css)$/.test(f) && !f.endsWith("sw.js")))
     for (const [, u] of readFileSync(f, "utf8").matchAll(/["'`(](\/(?:assets|img)\/[^"'`)?#\s]+)/g)) used.add(u) // minified JS uses backticks
   // Font subsets for scripts the app never shows are deliberately not saved (see vite.config.ts).
@@ -198,7 +198,7 @@ try {
 
   await check("only compressed copies of the books are cached", async () => {
     const paths = await page.evaluate(async (v) => (await (await caches.open("vq-" + v)).keys()).map(r => new URL(r.url).pathname), version)
-    for (const url of ["/subtopics.json", "/vato.json", "/diksha.json"]) {
+    for (const url of ["/subtopics.json", "/vato.json", "/diksha.json", "/brahmavidya.json"]) {
       assert.ok(paths.includes(url + ".bin"))
       assert.ok(!paths.includes(url))
     }
@@ -628,6 +628,60 @@ try {
     await esc()
   })
 
+  section("Brahmavidya handwriting (book never opened online)")
+  // setOfflineMode cuts only the page; the offline worker is cut here too, as on a phone with no internet.
+  const cutAll = async (offline) => {
+    await page.setOfflineMode(offline)
+    const cdp = await (await browser.waitForTarget((t) => t.type() === "service_worker")).createCDPSession()
+    await cdp.send("Network.enable")
+    await cdp.send("Network.clearBrowserCache")
+    await cdp.send("Network.emulateNetworkConditions", { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
+    return cdp // the cut lasts as long as this session
+  }
+  let cut
+  const inkSaved = () => page.evaluate(async () => (await (await caches.open("ink-1")).keys()).map((r) => +r.url.match(/(\d+)\.webp/)[1]))
+  await check("opening the app on another book saves all the handwriting, today's lessons first", async () => {
+    const rows = JSON.parse(readFileSync(path.join(dist, "brahmavidya.json"), "utf8"))
+    await page.setOfflineMode(false)
+    await page.evaluate(async () => { await caches.delete("ink-1"); localStorage.book = localStorage.activeBook = "vach" })
+    await page.goto("about:blank"); await page.goto(BASE + "/", { waitUntil: "load" })
+    await page.waitForFunction(async (n) => (await (await caches.open("ink-1")).keys()).length === n, { timeout: 60000, polling: 300 }, rows.length)
+    const saved = await inkSaved(), d = new Date(), n = d.getMonth() === 11 ? d.getDate() - 15 : d.getMonth() === 0 ? d.getDate() + 16 : 0
+    if (n >= 1 && n <= 30) { // in Dhanurmas "today" is this day's lesson of every year
+      const today = rows.filter((r) => r.n === n).length
+      assert.ok(saved.slice(0, today).every((v) => v % 100 === n), `first saved: ${saved.slice(0, today)}`)
+    }
+  })
+  await check("then offline: every lesson's handwriting opens, and a card shows it", async () => {
+    cut = await cutAll(true)
+    await page.goto("about:blank"); await page.goto(BASE + "/#a=today&b=bv", { waitUntil: "load" })
+    await page.waitForSelector("figure .ink", { timeout: 8000 })
+    const bad = await page.evaluate(async () => {
+      const rows = await (await fetch("/brahmavidya.json")).json(), bad = []
+      for (const r of rows) {
+        const src = `/brahmavidya/${40000 + (r.y - 2016) * 100 + r.n}.webp`, img = Object.assign(new Image(), { src })
+        await img.decode().catch(() => {})
+        if (!img.naturalWidth || Math.abs(img.naturalWidth / img.naturalHeight / (r.w / r.h) - 1) > 0.02) bad.push(src)
+      }
+      return bad
+    })
+    assert.deepEqual(bad, [])
+  })
+  await check("offline and not saved: a line says so, no empty space", async () => {
+    const seen = errors.length
+    await assert.rejects(page.evaluate(() => fetch("/brahmavidya/40001.webp?probe").then((r) => r.text())), "the network isn't really off")
+    await page.evaluate(() => caches.delete("ink-1"))
+    await page.goto("about:blank"); await page.goto(BASE + "/#a=today&b=bv", { waitUntil: "load" })
+    await page.waitForSelector("figure .ink-lost", { timeout: 8000 })
+    if (process.env.SHOT) { await wait(700); await page.screenshot({ path: process.env.SHOT }) }
+    const typed = JSON.parse(readFileSync(path.join(dist, "brahmavidya.json"), "utf8")).map((r) => r.text.split("\n")[0])
+    const card = await page.$eval("figure:has(.ink-lost)", (f) => f.textContent)
+    assert.ok(typed.some((x) => card.includes(x)), "typed text missing")
+    errors.length = seen // the missing pictures were the point of this check
+  })
+  await cut?.detach()
+  if (selected) await page.evaluate(async () => { await caches.delete("ink-1"); localStorage.book = localStorage.activeBook = "vach" })
+
   // ═════════════════════════ UPDATE ═════════════════════════
   section("Update")
   await page.setOfflineMode(false)
@@ -655,7 +709,7 @@ try {
     const reloaded = page.waitForNavigation({ timeout: 20000 })
     await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()))
     await reloaded // main.tsx reloads once the new version is fully saved and active
-    assert.deepEqual(await page.evaluate(() => caches.keys()), [`vq-${next}`])
+    assert.deepEqual((await page.evaluate(() => caches.keys())).filter((k) => k !== "ink-1"), [`vq-${next}`]) // ink-1: the handwriting outlives updates
     assert.equal(await page.evaluate(async (k) => (await (await caches.open(k)).keys()).length, `vq-${next}`), precache.length)
   })
   await check("works offline after the update", async () => {

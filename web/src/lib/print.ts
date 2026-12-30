@@ -2,12 +2,12 @@
 // printing, which JS PDF libraries don't — and it works on phones (iOS: Share → Save to Files; Android: Save as PDF).
 import { readBook } from "@/lib/store"
 
-const bookName = () => ({ vach: "વચનામૃત", sv: "સ્વામીની વાતો", sd: "સત્સંગ દીક્ષા" })[readBook()]
-const appName = () => ({ vach: "અમૃત બિંદુ", sv: "સ્વામીની વાતો", sd: "સત્સંગ દીક્ષા" })[readBook()]
-const unit = () => ({ vach: "અમૃત બિંદુ", sv: "વાતો", sd: "કાર્ડ" })[readBook()]
+const bookName = () => ({ vach: "વચનામૃત", sv: "સ્વામીની વાતો", sd: "સત્સંગ દીક્ષા", bv: "બ્રહ્મવિદ્યાનો પાઠ" })[readBook()]
+const appName = () => ({ vach: "અમૃત બિંદુ", sv: "સ્વામીની વાતો", sd: "સત્સંગ દીક્ષા", bv: "બ્રહ્મવિદ્યાનો પાઠ" })[readBook()]
+const unit = () => ({ vach: "અમૃત બિંદુ", sv: "વાતો", sd: "કાર્ડ", bv: "પાઠ" })[readBook()]
 
 /** The book's colour on paper: words, the line under the title, the line beside each quote. */
-const inks = () => ({ vach: ["#b8651d", "#d9822b", "#f1d7b8"], sv: ["#80561a", "#b98a45", "#ecd9b5"], sd: ["#7d3520", "#b8694e", "#eccabb"] })[readBook()]
+const inks = () => ({ vach: ["#b8651d", "#d9822b", "#f1d7b8"], sv: ["#80561a", "#b98a45", "#ecd9b5"], sd: ["#7d3520", "#b8694e", "#eccabb"], bv: ["#13615f", "#4a9a97", "#c4e2e0"] })[readBook()]
 
 export type PrintQuote = { reference: string; title?: string; where?: string; text: string; shlok?: string }
 export type PrintSection = { name?: string; quotes: PrintQuote[] }

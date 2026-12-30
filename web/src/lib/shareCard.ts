@@ -1,5 +1,5 @@
 import type { Item } from "./store"
-import { isSD, isSV, refName, titles, vachName } from "./data"
+import { isBV, isSD, isSV, refName, titles, vachName } from "./data"
 import { yogiPortrait } from "./portraitShare"
 import { guDigits } from "./vato"
 
@@ -16,6 +16,7 @@ const LOOK = {
   vach: { gold: "#ffbd6c", line: "#ecb56a65", glow: ["#573320", "#1c120e"] },
   yg: { gold: "#ffbd6c", line: "#ecb56a65", glow: [] },
   sv: { gold: "#ecc98a", line: "#ecc98a65", glow: ["#86612f", "#4e3719", "#2a1d0f", "#1a130c"] },
+  bv: { gold: "#97d8d3", line: "#97d8d365", glow: ["#2f8481", "#174f4d", "#0e2d2c", "#0b1a1a"] },
   sd: { gold: "#edb79f", line: "#edb79f65", glow: ["#7a4635", "#4a2a1f", "#2a1812", "#1a110e"] },
 }
 
@@ -40,6 +41,9 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, limit: number) {
   return lines
 }
 
+/** Brahmavidya: the handwriting above the typed words, as large as fits. */
+const inkSize = ([w, h]: [number, number]) => { const z = Math.min(bodyWidth / w, 460 / h, 1.4); return [w * z, h * z] }
+
 export function shareLayout(ctx: CanvasRenderingContext2D, { quote }: Item) {
   const text = quote.text
   ctx.font = `400 40px ${sans}`
@@ -49,7 +53,8 @@ export function shareLayout(ctx: CanvasRenderingContext2D, { quote }: Item) {
   const lineHeight = size * 1.55
   ctx.font = body
   // Wrap once before pagination. Give the extra lines to the first parts.
-  const wrapped = wrap(ctx, text, bodyWidth)
+  // Brahmavidya: whose words they are ("– પ્રમુખસ્વામી મહારાજ") stays on its own line.
+  const wrapped = (quote.ink ? text.split("\n") : [text]).flatMap((t) => wrap(ctx, t, bodyWidth))
   const count = Math.max(1, Math.ceil(wrapped.length / maxLines))
   const base = Math.floor(wrapped.length / count)
   const extra = wrapped.length % count
@@ -61,10 +66,11 @@ export function shareLayout(ctx: CanvasRenderingContext2D, { quote }: Item) {
     const start = i * base + Math.min(i, extra)
     const lines = wrapped.slice(start, start + base + Number(i < extra))
     const shlok = i ? [] : verse
-    const textY = 713 + (shlok.length ? shlok.length * verseSize * 1.6 + 70 : 0) // the meaning starts below the verse
+    const ink = !i && quote.ink ? inkSize(quote.ink) : null
+    const textY = 713 + (ink ? ink[1] + 90 : 0) + (shlok.length ? shlok.length * verseSize * 1.6 + 70 : 0) // the meaning starts below the verse
     const referenceY = textY + (lines.length - 1) * lineHeight + 105
     const brandY = referenceY + caption.length * 54 + 84
-    return { lines, body, lineHeight, shlok, verseSize, textY, referenceY, brandY, caption, height: Math.ceil(brandY + 70) }
+    return { ink, lines, body, lineHeight, shlok, verseSize, textY, referenceY, brandY, caption, height: Math.ceil(brandY + 70) }
   })
 }
 
@@ -78,6 +84,23 @@ export function shareTopic(ctx: CanvasRenderingContext2D, topic: string) {
   ctx.font = `500 32px ${sans}`
   const lines = wrap(ctx, topic, 454)
   return { labels: [lines[0], lines.slice(1).join(" ")], size: 32 }
+}
+
+/** Brahmavidya: the whole scene, so the pen and the letter he is writing show.
+ *  It fills the frame's top right corner and fades to the left and below. */
+function writingScene(photo: HTMLImageElement) {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 690, height: 647 })
+  const c = canvas.getContext("2d")!
+  c.drawImage(photo, 0, 0, 690, 647)
+  c.globalCompositeOperation = "destination-in"
+  for (const [x0, y0, x1, y1] of [[0, 0, 210, 0], [0, 647, 0, 600]]) {
+    const g = c.createLinearGradient(x0, y0, x1, y1)
+    g.addColorStop(0, "transparent")
+    g.addColorStop(1, "#000")
+    c.fillStyle = g
+    c.fillRect(0, 0, 690, 647)
+  }
+  return canvas
 }
 
 function makePortrait(photo: HTMLImageElement, sv: boolean, sd: boolean) {
@@ -109,30 +132,35 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
   const q = item.quote
   const yg = q.vachno < 0,
     sv = isSV(q.vachno),
-    sd = isSD(q.vachno)
-  const look = LOOK[yg ? "yg" : sd ? "sd" : sv ? "sv" : "vach"], gold = look.gold
+    bv = isBV(q.vachno),
+    sd = isSD(q.vachno) || bv // laid out alike: photo right, words left
+  const look = LOOK[yg ? "yg" : bv ? "bv" : sd ? "sd" : sv ? "sv" : "vach"], gold = look.gold
   const photo = new Image()
-  photo.src = yg ? "/yogi-cover.webp" : sd ? "/img/mahant-swami.webp" : sv ? "/img/gunatitanand-cut.webp" : "/img/maharaj-cut.webp"
+  photo.src = yg ? "/yogi-cover.webp" : bv ? "/img/mahant-writing.webp" : sd ? "/img/mahant-swami.webp" : sv ? "/img/gunatitanand-cut.webp" : "/img/maharaj-cut.webp"
   const [measure] = await Promise.all([shareMeasure(), photo.decode()])
   const pages = shareLayout(measure, item)
-  const portrait = yg ? yogiPortrait(photo) : makePortrait(photo, sv, sd)
+  const portrait = yg ? yogiPortrait(photo) : bv ? writingScene(photo) : makePortrait(photo, sv, sd)
   const reference = yg
     ? q.vach === "4-0"
       ? "પ્રમુખસ્વામી મહારાજ"
       : "બ્રહ્મસ્વરૂપ યોગીજી મહારાજ"
+    : bv
+      ? `પાઠ ${q.vach}`
     : sd
       ? `શ્લોક ${q.vach}`
       : sv
         ? q.vach
         : vachName(q.vach)
+  const hand = q.ink && bv ? Object.assign(new Image(), { src: `/brahmavidya/${q.vachno}.webp` }) : null
+  await hand?.decode()
   const files: Blob[] = []
   // Reuse one full-size canvas, even for the longest quotes.
   const canvas = Object.assign(document.createElement("canvas"), { width })
   const c = canvas.getContext("2d")!
-  for (const [i, { height, lines, body, lineHeight, shlok, verseSize, textY, referenceY, brandY, caption }] of pages.entries()) {
+  for (const [i, { height, ink, lines, body, lineHeight, shlok, verseSize, textY, referenceY, brandY, caption }] of pages.entries()) {
     canvas.height = height
     if (yg) {
-      c.fillStyle = "#101d2c"
+      c.fillStyle = "#06283a"
       c.fillRect(0, 0, width, height)
       c.drawImage(portrait, 421, 0)
     } else {
@@ -141,7 +169,10 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
       stops.forEach((at, k) => glow.addColorStop(at, look.glow[k]))
       c.fillStyle = glow
       c.fillRect(0, 0, width, height)
-      c.drawImage(portrait, sd ? 497 : sv ? 32 : 43, sv || sd ? 76 : 65) // Satsang Diksha: photo right, he faces the words
+      c.save()
+      if (bv) (c.beginPath(), c.roundRect(30, 30, width - 60, height - 60, 28), c.clip())
+      c.drawImage(portrait, bv ? 360 : sd ? 497 : sv ? 32 : 43, bv ? 30 : sv || sd ? 76 : 65) // Satsang Diksha: photo right, he faces the words
+      c.restore()
     }
     c.strokeStyle = look.line
     c.lineWidth = 2
@@ -152,7 +183,8 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
     c.textAlign = left ? "left" : "right"
     c.fillStyle = gold
     c.font = sv || sd ? title : `700 90px ${serif}`
-    c.fillText(yg ? "યોગી ગીતા" : sd ? "સત્સંગ દીક્ષા" : sv ? "સ્વામીની વાતો" : "વચનામૃત", left ? 86 : 1004, yg ? 221 : sv || sd ? 260 : 242, 488)
+    if (bv) ["બ્રહ્મવિદ્યાનો", "પાઠ"].forEach((s, k) => c.fillText(s, 86, 190 + k * 100, 400)) // two lines: clear of the photo
+    else c.fillText(yg ? "યોગી ગીતા" : sd ? "સત્સંગ દીક્ષા" : sv ? "સ્વામીની વાતો" : "વચનામૃત", left ? 86 : 1004, yg ? 221 : sv || sd ? 260 : 242, 488)
     c.fillStyle = "#fff1da"
     if (yg) {
       c.font = `500 46px ${sans}`
@@ -166,7 +198,7 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
       )
     } else if (sv || sd) {
       const { labels, size } = shareTopic(c, item.topic)
-      labels.forEach((s, k) => c.fillText(s, left ? 86 : 1004, 348 + k * size * 1.32, 454))
+      labels.forEach((s, k) => c.fillText(s, left ? 86 : 1004, (bv ? 365 : 348) + k * size * 1.32, 454))
     } else {
       c.font = `600 51px ${sans}`
       c.fillText(item.topic, 1004, 320, 454)
@@ -177,7 +209,7 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
     }
     c.font = "bold 194px Georgia, serif"
     c.fillStyle = gold
-    c.fillText("“", left ? 82 : 1004, yg ? 594 : sv || sd ? 590 : 620)
+    if (!bv) c.fillText("“", left ? 82 : 1004, yg ? 594 : sv || sd ? 590 : 620)
     c.textAlign = "left"
     c.fillStyle = "#fff4e5"
     if (shlok.length) {
@@ -190,6 +222,15 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
       c.stroke()
       c.fillStyle = "#fff4e5"
     }
+    if (hand && ink) {
+      // The handwriting in the book's one ink (the same teal as in the app), on its own small canvas.
+      const pen = Object.assign(document.createElement("canvas"), { width: Math.ceil(ink[0]), height: Math.ceil(ink[1]) }), p = pen.getContext("2d")!
+      p.drawImage(hand, 0, 0, pen.width, pen.height)
+      p.globalCompositeOperation = "source-in"
+      p.fillStyle = gold
+      p.fillRect(0, 0, pen.width, pen.height)
+      c.drawImage(pen, (width - pen.width) / 2, 715)
+    }
     c.font = body
     // maxWidth fits an exceptional unbroken word without splitting Gujarati clusters.
     lines.forEach((s, k) => c.fillText(s, margin, textY + k * lineHeight, bodyWidth))
@@ -200,7 +241,7 @@ export async function quoteCards(item: Item, type: "image/jpeg" | "image/png" = 
     c.font = `500 43px ${sans}`
     c.textAlign = "right"
     if (pages.length > 1) c.fillText(`ભાગ ${guDigits(i + 1)} / ${guDigits(pages.length)}`, width - margin, referenceY, 280)
-    else if (sv || sd) c.fillText(sd ? "મહંત સ્વામી મહારાજ" : "ગુણાતીતાનંદ સ્વામી", width - margin, referenceY, 450)
+    else if ((sv || sd) && !bv) c.fillText(sd ? "મહંત સ્વામી મહારાજ" : "ગુણાતીતાનંદ સ્વામી", width - margin, referenceY, 450)
     c.textAlign = "left"
     c.font = `400 40px ${sans}`
     caption.forEach((s, k) => c.fillText(s, margin, referenceY + 58 + k * 54, bodyWidth))

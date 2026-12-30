@@ -68,7 +68,7 @@ export function ReminderCard() {
   const [closed, setClosed] = useState(() => !!localStorage.getItem(cardKey))
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
-  if (closed || state !== "off") return null
+  if (closed || state !== "off" || (!YG() && readBook() === "bv")) return null // ponytail: no Brahmavidya reminder yet; it needs a column in push_subs and the sender
   const close = () => (localStorage.setItem(cardKey, "1"), setClosed(true))
   const start = async () => {
     setBusy(true)

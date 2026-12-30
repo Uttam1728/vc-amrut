@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { NoGlass } from "@/components/glass"
+import { Ink } from "@/features/portrait"
 import { splitAt } from "@/lib/search"
 import { quoteCards } from "@/lib/shareCard"
 import { type Item, createList, deleteList, inList, linkTo, isSaved, bookOf, quoteKey, shareTargets, shareNote, toggleInList, toggleSaved, useLists, useSaved } from "@/lib/store"
@@ -58,8 +59,9 @@ export function QuoteCard({ id, item, url, flash, where, q }: { id?: string; ite
       )}
     >
       {item.quote.vachno<=-501 && <VachRef item={item} />}
-      <blockquote className="font-serif text-(length:--qs) leading-[1.95] text-card-foreground">
+      <blockquote className={cn("font-serif text-(length:--qs) leading-[1.95] text-card-foreground", item.quote.ink && "whitespace-pre-line")}>
         {item.quote.shlok && <Shlok text={item.quote.shlok} q={q} />}
+        {item.quote.ink && <Ink vachno={item.quote.vachno} size={item.quote.ink} text={item.quote.text} />}
         {item.quote.vachno<=-501?<button onClick={()=>window.dispatchEvent(new CustomEvent("letter",{detail:item.quote.no}))}><img src={"/yogi-pages/"+item.quote.no+".webp"} alt={item.quote.text}/></button>:q ? <Highlight text={item.quote.text} q={q} /> : item.quote.text}
       </blockquote>
       {item.quote.vachno> -501 && <div className="mt-2"><VachRef item={item} sub={where?.join("  ·  ")} /></div>}
@@ -206,7 +208,7 @@ export function ShareMenu({ item, url: viewUrl, onReport }: { item: Item; url: s
     return u.href
   })()
   const cards = () => quoteCards(item).then(result => result.files)
-  const name = yg ? "yogi-gita-"+item.quote.vach : book === "sd" ? `satsang-diksha-${item.quote.no}` : book === "sv" ? `swamini-vato-${item.quote.vachno}` : `vachanamrut-${item.quote.vachno}`
+  const name = yg ? "yogi-gita-"+item.quote.vach : book === "bv" ? `brahmavidya-${item.quote.vachno}` : book === "sd" ? `satsang-diksha-${item.quote.no}` : book === "sv" ? `swamini-vato-${item.quote.vachno}` : `vachanamrut-${item.quote.vachno}`
   // Draw the picture as soon as the menu opens: Safari only allows the share sheet right after a tap,
   // so it must be ready by the time WhatsApp/Telegram/X is tapped.
   const ready = useRef<Promise<Blob[]> | null>(null)

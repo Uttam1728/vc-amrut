@@ -1,9 +1,12 @@
-:root[data-edition=yg]{--saffron:#185f84}
+/* Yogi Gita: the blue of the printed book's cover (hue 199), in the theme and the banner alike. */
+:root[data-edition=yg]{--saffron:#006a9c}
 :root[data-edition=sv]{--saffron:#80561a}
 :root[data-edition=sd]{--saffron:#7d3520}
-:root.dark[data-edition=yg]{--saffron:#a3d6f9}
+:root[data-edition=bv]{--saffron:#13615f}
+:root.dark[data-edition=yg]{--saffron:#82d2f8}
 :root.dark[data-edition=sv]{--saffron:#ecc98a}
 :root.dark[data-edition=sd]{--saffron:#edb79f}
+:root.dark[data-edition=bv]{--saffron:#97d8d3}
 :root[data-edition]{--saffron-soft:color-mix(in srgb,var(--saffron) 13%,var(--card));--wash:color-mix(in srgb,var(--saffron) 8%,var(--card))}
 :root:not(.dark)[data-edition=vach]{--saffron:#a34209}
 .newhome[data-search=false]{padding-bottom:0}
@@ -65,7 +68,7 @@ nav.fixed a{min-height:48px;justify-content:center}
 .newhome[data-search=false]{height:calc(100dvh - var(--tab-bottom) - 3.9rem);display:flex;flex-direction:column;gap:clamp(6px,1.35dvh,14px)}
 .newhome[data-search=false]>*{flex-shrink:0;margin-block:0}
 .newhome[data-search=false] .home-search{padding:0}
-.newhome header img{height:clamp(138px,22dvh,220px)}
+.newhome header img,.newhome header .band{height:clamp(138px,22dvh,220px)}
 .newhome[data-search=false] .home-lead{flex:1 0 auto;display:flex;flex-direction:column;gap:inherit}
 .home-lead>*{margin-top:0}
 .home-lead .daycard{display:flex;flex:1 0 210px;flex-direction:column}
@@ -82,7 +85,7 @@ nav.fixed a{min-height:48px;justify-content:center}
 main{scrollbar-width:none}
 }
 @media(max-height:760px) and (max-width:767px){
-.newhome header img{height:clamp(130px,20dvh,155px)}
+.newhome header img,.newhome header .band{height:clamp(130px,20dvh,155px)}
 .newhome header h1{font-size:26px}
 .home-lead .daycard{flex-basis:176px}
 .home-lead .daycard>div:first-child{padding-top:9px}
@@ -92,7 +95,7 @@ main{scrollbar-width:none}
 }
 @media(max-height:690px) and (max-width:767px){
 .newhome[data-search=false]{gap:6px}
-.newhome header img{height:130px}
+.newhome header img,.newhome header .band{height:130px}
 .home-lead .daycard{flex-basis:158px}
 .home-lead .daycard>div:nth-child(2)>a{padding-block:4px}
 }
@@ -111,8 +114,8 @@ nav.fixed a:not([aria-current="page"]) {
 .scrolling-passage .passage{margin-bottom:1.5rem}
 /* Carry the active book colour through sticky headers and sheet surfaces. */
 :root[data-edition]{--glow:color-mix(in srgb,var(--saffron) 15%,transparent)}
-:root[data-edition=yg]{--glass-panel:#f4faff;--background:#f6f9fc;--card:#fff;--muted:#e6eff5;--muted-foreground:#506171;--foreground:#182733;--popover:#f7fbff}
-:root.dark[data-edition=yg]{--glass-panel:#141c25;--background:#0e1319;--card:#161d25;--muted:#212d38;--muted-foreground:#afbecc;--foreground:#f1f6fc;--popover:#141c25}
+:root[data-edition=yg]{--glass-panel:#f3fafd;--background:#eef7fb;--card:#fff;--muted:#dceef6;--muted-foreground:#48606d;--foreground:#10262f;--popover:#f5fbfe}
+:root.dark[data-edition=yg]{--glass-panel:#0f1d26;--background:#09141a;--card:#10202a;--muted:#1a303c;--muted-foreground:#a9c3d0;--foreground:#eef7fb;--popover:#0f1d26}
 :root[data-edition=yg]{--card-foreground:var(--foreground);--popover-foreground:var(--foreground);--ring:var(--saffron)}
 /* Swamini Vato: honey. Satsang Diksha: brick red. Page and cards carry the colour softly, as in Yogi Gita. */
 :root[data-edition=sv]{--glass-panel:#fffcf4;--background:#fcf6e9;--card:#fffcf4}
@@ -162,7 +165,7 @@ nav.fixed a:not([aria-current="page"]) {
 }
 /* Keep the date below the book switcher in compact, notched viewports. */
 @media (max-width: 767px) and (max-height: 760px) {
-  .newhome header img { min-height: calc(116px + env(safe-area-inset-top, 0px)) }
+  .newhome header img, .newhome header .band { min-height: calc(116px + env(safe-area-inset-top, 0px)) }
 }
 
 /* Satsang Diksha: the Sanskrit verse above its meaning. Sized by the card's width so verse lines stay whole (the
@@ -181,3 +184,34 @@ figure .shlok{font-size:clamp(calc(15px*var(--ts,1)),4.6cqi,calc(18px*var(--ts,1
 .daycard .shlok{margin-bottom:.45em;padding-bottom:.45em}
 /* Swipe cards and Today: the verse has the meaning's size, set in deck.tsx and home.tsx; long lines wrap, indented. */
 .daycard .shlok,.passage .shlok{font-size:inherit;overflow-wrap:anywhere}
+
+/* Brahmavidya: teal. */
+:root[data-edition=bv]{--glass-panel:#f8fdfc;--background:#eef6f5;--card:#fafefd}
+:root:not(.dark)[data-edition=bv]{--saffron-soft:#d5ebe9;--wash:#d9ecea;--border:#c9dfdd;--muted-foreground:#55625f}
+:root:not(.dark)[data-edition=bv] .daycard{background:linear-gradient(145deg,#d9ecea,#fafefd 86%)}
+:root.dark[data-edition=bv]{--glass-panel:#141d1d;--background:#0d1414;--card:#152020}
+/* His handwriting, inked in the book's colour whichever book is open (Saved mixes them). Pen size stays the same from card
+   to card (half the picture's own size), shrunk only to fit; --max: the height Today leaves for it (home.tsx). */
+.ink-box{--pen:color-mix(in srgb,#13615f 68%,#000);display:block;margin-bottom:.9rem;filter:drop-shadow(0 0 .4px var(--pen)) drop-shadow(0 0 .3px var(--pen))}
+.dark .ink-box{--pen:#97d8d3;filter:none}
+.ink{display:block;margin-inline:auto;aspect-ratio:var(--w)/var(--h);width:min(100%,calc(var(--w)*.5px),calc(var(--max,44cqh)*var(--w)/var(--h)));background:var(--pen);mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat}
+.ink-lost{margin-bottom:.9rem;font:500 14px/1.6 var(--font-sans,sans-serif);color:var(--muted-foreground)}
+.reading-sheet blockquote:has(.ink){container-type:size}
+.passage .ink-box+.meaning{border-top:1px solid var(--border);padding-top:.7em}
+.daycard .ink-box{--max:170px;margin-bottom:.35rem}
+figure .ink-box{--max:240px}
+.reading-sheet .ink-box{--max:44cqh}
+/* Dark: the books' coloured bands and photos step back, so the page isn't glaring. */
+.dark .book-band::before{content:"";position:absolute;inset:0;z-index:-20;background:#0d1210;opacity:.36}
+header.book-band{isolation:isolate}
+.dark header.book-band::before{z-index:0}
+.dark .book-band .portrait,.dark .book-band img{filter:brightness(.9) saturate(.9)}
+/* Today needs room for the handwriting, so on short phones Home scrolls a little instead of squeezing it. */
+.newhome[data-search=false][data-edition=bv]{height:auto;min-height:calc(100dvh - var(--tab-bottom) - 3.9rem)}
+@media(max-width:767px){.newhome .home-lead .daycard:has(.ink){flex-basis:calc(285px*var(--ts,1))}}
+:root:not(.dark)[data-edition=yg]{--saffron-soft:#cbe8f6;--wash:#e0f2fa;--border:#c5dfeb}
+:root:not(.dark)[data-edition=yg] .daycard{background:linear-gradient(145deg,#cfeaf7,#fbfeff 86%)}
+:root.dark[data-edition=yg]{--saffron-soft:#133a4e;--wash:#122d3b}
+/* The card's small lines (topic above, reference below) follow A+/A− too, gently: 0.9–1.25 of their size. */
+.reading-sheet{--small:calc(15.5px*clamp(.9,var(--ts,1),1.25))}
+.reading-sheet .reading-label p,.reading-sheet .passage .quote-ref,.reading-sheet .passage .quote-ref a{font-size:var(--small)}

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { type Item, type Quote, bookOf, quoteKey, readBook } from "@/lib/store"
 import { type Card, SD_BASE, SD_TOTAL, cardNo, dikshaData } from "@/lib/diksha"
+import { BV_BASE, type Lesson, brahmavidyaData, dayOf, lessonOn, yearName, yearOf } from "@/lib/brahmavidya"
 import { type Vat, SV_BASE, SV_OTHER, guDigits, vatoData } from "@/lib/vato"
 import { canonicalQuotes, todaysPicks } from "@/lib/today"
 import { PLACES, vachName } from "@/lib/vach"
@@ -8,14 +9,16 @@ import { PLACES, vachName } from "@/lib/vach"
 // ── The book being read (Vachanamrut, Swamini Vato or Satsang Diksha). App remounts on a switch, so reading it while rendering is enough. ──
 export const isSV = (vachno: number) => bookOf(vachno) === "sv"
 export const isSD = (vachno: number) => bookOf(vachno) === "sd"
+export const isBV = (vachno: number) => bookOf(vachno) === "bv"
 const VACH_WORDS = { prev: "પાછલું અમૃત બિંદુ", next: "આગલું અમૃત બિંદુ", list: "બધાં અમૃત બિંદુઓની યાદી", one: "અમૃત બિંદુ", unit: "અમૃત બિંદુ", today: "આજનાં અમૃત બિંદુ", name: "વચનામૃત", app: "અમૃત બિંદુ", en: "Vachanamrut", tab: "વચનામૃત", pages: "વચનામૃત", sub: "પેટા વિષય" }
 const SV_WORDS = { prev: "પાછલી વાત", next: "આગલી વાત", list: "બધી વાતોની યાદી", one: "વાત", unit: "વાતો", today: "આજની વાતો", name: "સ્વામીની વાતો", app: "સ્વામીની વાતો", en: "Swamini Vato", tab: "પ્રકરણ", pages: "વાતો", sub: "પ્રકરણ" }
 const SD_WORDS = { prev: "પાછલો શ્લોક", next: "આગલો શ્લોક", list: "બધા શ્લોકોની યાદી", one: "શ્લોક", unit: "કાર્ડ", today: "આજના શ્લોક", name: "સત્સંગ દીક્ષા", app: "સત્સંગ દીક્ષા", en: "Satsang Diksha", tab: "શ્લોક", pages: "શ્લોક", sub: "વિભાગ" } // counted in cards: one card can hold a few shloks
-const WORDS = { vach: VACH_WORDS, sv: SV_WORDS, sd: SD_WORDS }
+const BV_WORDS = { prev: "પાછલો પાઠ", next: "આગલો પાઠ", list: "બધા પાઠની યાદી", one: "પાઠ", unit: "પાઠ", today: "આજના પાઠ", name: "બ્રહ્મવિદ્યાનો પાઠ", app: "બ્રહ્મવિદ્યાનો પાઠ", en: "Brahmavidya", tab: "પાઠ", pages: "પાઠ", sub: "ધનુર્માસ" }
+const WORDS = { vach: VACH_WORDS, sv: SV_WORDS, sd: SD_WORDS, bv: BV_WORDS }
 /** Words that change with the book: one quote / a count of them ("અમૃત બિંદુ" / "વાત", "વાતો"), Today, its name, the app's name, the third tab, what its pages and subtopics are called. */
 export const L = () => location.pathname==="/yogi-gita" ? {...SV_WORDS, today:"આજની પ્રેરણા",tab:"આજની પ્રેરણા", name:"યોગી ગીતા",app:"યોગી ગીતા",en:"Yogi Gita",one:"કાર્ડ",unit:"કાર્ડ",list:"બધાં કાર્ડની યાદી",prev:"પાછલું કાર્ડ",next:"આગલું કાર્ડ"} : WORDS[readBook()]
 /** "વચનામૃત ગઢડા પ્રથમ ૧" / "સ્વામીની વાતો ૧/૭": a quote's full reference, by the book it comes from (Saved mixes both). */
-export const refName = (q: Quote) => q.vachno<0 && q.vach.startsWith("3-") ? "યોગી ગીતા · "+["પાંચ વાર્તા", "ભક્તિમાં ત્રણ વિઘ્ન", "માહાત્મ્યે યુક્ત ભક્તિ", "મુદ્દો ૧", "મુદ્દો ૨", "મુદ્દો ૩", "મુદ્દો ૪", "મુદ્દો ૫", "મુદ્દો ૬", "મુદ્દો ૭"][q.no-1] : q.vachno<0 ? "યોગી ગીતા · "+["જીવન ભાવના","હૃદયની વાતો","પ્રાર્થના","મુદ્દો","નિવેદન","હસ્તલિખિત પત્ર"][Number(q.vach.split("-")[0])]+" "+guDigits(q.no) : isSD(q.vachno) ? `સત્સંગ દીક્ષા ${q.vach}` : isSV(q.vachno) ? `સ્વામીની વાતો ${q.vach}` : `વચનામૃત ${vachName(q.vach)}`
+export const refName = (q: Quote) => q.vachno<0 && q.vach.startsWith("3-") ? "યોગી ગીતા · "+["પાંચ વાર્તા", "ભક્તિમાં ત્રણ વિઘ્ન", "માહાત્મ્યે યુક્ત ભક્તિ", "મુદ્દો ૧", "મુદ્દો ૨", "મુદ્દો ૩", "મુદ્દો ૪", "મુદ્દો ૫", "મુદ્દો ૬", "મુદ્દો ૭"][q.no-1] : q.vachno<0 ? "યોગી ગીતા · "+["જીવન ભાવના","હૃદયની વાતો","પ્રાર્થના","મુદ્દો","નિવેદન","હસ્તલિખિત પત્ર"][Number(q.vach.split("-")[0])]+" "+guDigits(q.no) : isBV(q.vachno) ? `બ્રહ્મવિદ્યાનો પાઠ ${q.vach}` : isSD(q.vachno) ? `સત્સંગ દીક્ષા ${q.vach}` : isSV(q.vachno) ? `સ્વામીની વાતો ${q.vach}` : `વચનામૃત ${vachName(q.vach)}`
 
 type Subtopic = { name: string; count: number | null; quotes?: Quote[] }
 export type Data = Record<string, Subtopic[]>
@@ -28,7 +31,11 @@ export const TODAY = "આજનાં અમૃત બિંદુ · Today"
 export const TODAY_COUNT = 5
 
 /** Today's quotes: the same five for everyone on a given day — every quote once before any repeats (see today.ts). */
-export const todays = (data: Data): Item[] => todaysPicks(canonicalQuotes(data))
+export const todays = (data: Data): Item[] => {
+  // Brahmavidya in Dhanurmas: what he wrote on this date, every year, newest first. The rest of the year: five, like every book.
+  const n = isBV(Object.values(data)[0]?.[0]?.quotes?.[0]?.vachno ?? 0) ? lessonOn() : 0
+  return n ? Object.entries(data).flatMap(([topic, [s]]) => (s.quotes ?? []).filter((q) => q.no === n).map((quote) => ({ topic, sub: s.name, quote }))) : todaysPicks(canonicalQuotes(data))
+}
 export const FAV = "♥ પસંદગી · Favorites"
 export const SAVED = "સાચવેલાં · Saved"
 export const ALL = "બધા"
@@ -49,7 +56,9 @@ const SD_PARTS = Array.from({ length: Math.ceil(SD_TOTAL / 50) }, (_, k): [strin
   return [`શ્લોક ${cardNo({ from, to })}`, SD_BASE + from, SD_BASE + to]
 })
 /** The book's sections for the third tab: Vachanamrut places, Swamini Vato prakarans, or shloks 1–50, 51–100… */
-export const parts = () => ({ vach: BOOK, sv: SV_PARTS, sd: SD_PARTS })[readBook()]
+/** Brahmavidya's years, newest first, filled in when its data loads. */
+export const BV_PARTS: [string, number, number][] = []
+export const parts = () => ({ vach: BOOK, sv: SV_PARTS, sd: SD_PARTS, bv: BV_PARTS })[readBook()]
 export const asciiDigits = (s: string) => s.replace(/[૦-૯]/g, (d) => String("૦૧૨૩૪૫૬૭૮૯".indexOf(d)))
 export { guDigits, SV_OTHER }
 export const vachRoute = (n: number) => `v${n}`
@@ -62,6 +71,7 @@ const sdNo: Record<number, string> = {} // Satsang Diksha: 30004 → "૪–૫"
 /** 250 → ["ગઢડા અંત્ય ૨૭", "૨૭", title]; the extra ones carry their name in the title ("જેતલપુર ૧: …").
  *  Swamini Vato: 11007 → ["પ્રકરણ ૧ · વાત ૭", "૧/૭", opening words]. */
 export function vachLabel(n: number): [string, string, string] {
+  if (isBV(n)) return [`પાઠ ${guDigits(n % 100)}, ${yearName(yearOf(n))}`, guDigits(n % 100), snippets[n] ?? ""]
   if (isSD(n)) { const no = sdNo[n] ?? guDigits(n - SD_BASE); return [`શ્લોક ${no}`, no, snippets[n] ?? ""] }
   if (isSV(n)) {
     const p = guDigits(Math.floor((n - SV_BASE) / 1000)), no = guDigits(n % 1000)
@@ -82,6 +92,7 @@ const CODES = (): Record<string, string> => ({ ...Object.fromEntries(Object.entr
 export const shortCode = (full: string) => {
   const sv = full.match(/^પ્રકરણ (\S+) · વાત (\S+)$/)
   if (sv) return `${sv[1]}/${sv[2]}`
+  if (full.startsWith("પાઠ ")) return full.slice(4).split(",")[0]
   if (full.startsWith("શ્લોક ")) return full.slice(6)
   const m = full.match(/^(.*?)\s*([૦-૯]*)$/)!
   const code = CODES()[m[1]] // a function: PLACES is declared further down
@@ -133,9 +144,11 @@ const SD_IMAGES: typeof IMAGES = {
   manuscript: IMAGES.manuscript,
   mahant: { src: IMAGES.mahant.src, alt: "સત્સંગ દીક્ષાના રચયિતા મહંત સ્વામી મહારાજ", credit: MAHANT_CREDIT },
 }
+const BV_PHOTO = { src: "/img/mahant-writing.webp", alt: "મહંત સ્વામી મહારાજ લખે છે", credit: "https://www.baps.org" }
+const BV_IMAGES: typeof IMAGES = { sabha: BV_PHOTO, manuscript: BV_PHOTO, mahant: BV_PHOTO }
 /** This book's pictures: the Home banner (sabha), the strip on Today's card (manuscript), the About card (mahant). */
-export const images = () => ({ vach: IMAGES, sv: SV_IMAGES, sd: SD_IMAGES })[readBook()]
-export const imageCredit = () => (readBook() === "sv" ? "Sadhu Amrutvijaydas · CC BY-SA 3.0 · Wikimedia Commons" : "© BAPS Swaminarayan Sanstha · CC BY-SA 4.0 · Wikimedia Commons")
+export const images = () => ({ vach: IMAGES, sv: SV_IMAGES, sd: SD_IMAGES, bv: BV_IMAGES })[readBook()]
+export const imageCredit = () => (readBook() === "bv" ? "© BAPS Swaminarayan Sanstha" : readBook() === "sv" ? "Sadhu Amrutvijaydas · CC BY-SA 3.0 · Wikimedia Commons" : "© BAPS Swaminarayan Sanstha · CC BY-SA 4.0 · Wikimedia Commons")
 
 /**
  * Swamini Vato in the app's shape (see lib/vato.ts), plus what only the app needs: each vat's opening words
@@ -156,3 +169,12 @@ export function dikshaToData(cards: Card[]): Data {
   }
   return dikshaData(cards)
 }
+
+/** Brahmavidya in the app's shape (see lib/brahmavidya.ts), plus each lesson's words and the years for the lesson list. */
+export function brahmavidyaToData(lessons: Lesson[]): Data {
+  const data = brahmavidyaData(lessons)
+  for (const [, [s]] of Object.entries(data)) for (const q of s.quotes) snippets[q.vachno] = q.text.replace(/\n/g, " ")
+  BV_PARTS.splice(0, BV_PARTS.length, ...Object.entries(data).map(([name, [s]]) => [name, s.quotes[0].vachno, s.quotes[s.quotes.length - 1].vachno] as [string, number, number]))
+  return data
+}
+export { BV_BASE, dayOf }

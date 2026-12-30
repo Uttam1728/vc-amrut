@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { Glassy } from "@/components/glass"
 import { type Item, isSaved, quoteKey, toggleSaved, useTextSize } from "@/lib/store"
 import { VachRef, QuoteActions, Shlok } from "@/features/quote-card"
+import { Ink } from "@/features/portrait"
 import { L } from "@/lib/data"
 
 /**
@@ -401,13 +402,13 @@ function Passage({item}: {item:Item}) {
     function measure() {
       if (!el || !body || !el.isConnected || !el.clientHeight) return
       // Same rule for every book: the largest text (34 → 17px) that fills at most 85% of the card, reference
-      // included. The reader's A+/A− multiplies that choice, so every step changes it; what no longer fits scrolls.
+      // included. The reader's A+/A− then multiplies that choice, up to a full card.
       const offset = el.scrollTop
       const ts = parseFloat(getComputedStyle(body).getPropertyValue("--ts")) || 1
       // Satsang Diksha's verse has the meaning's size (see .shlok). A size that would split one of its words is too big.
       const verse = body.querySelector<HTMLElement>(".shlok")
-      const height = (px: number, by = 1) => {
-        body.style.fontSize = `${Math.min(px * by, el.clientWidth / 8)}px`
+      const height = (px: number) => {
+        body.style.fontSize = `${Math.min(px, el.clientWidth / 8)}px`
         return body.offsetHeight
       }
       const splits = () => {
@@ -417,13 +418,20 @@ function Passage({item}: {item:Item}) {
         verse.style.overflowWrap = ""
         return wide
       }
-      let low = 34, high = Math.floor(Math.min(34, el.clientWidth / 10) * 2) // in half pixels
+      // Brahmavidya: the handwriting leads, so the typed words stay at the smallest size (18 → 17px).
+      const ink = !!body.querySelector(".ink")
+      let low = 34, high = ink ? 36 : Math.floor(Math.min(34, el.clientWidth / 10) * 2) // in half pixels
       while (low < high) {
         const mid = Math.ceil((low + high) / 2)
-        if (height(mid / 2) <= el.clientHeight * 0.85 && !splits()) low = mid
+        if (height(mid / 2) <= el.clientHeight * (ink ? 0.97 : 0.85) && !splits()) low = mid
         else high = mid - 1
       }
-      el.classList.toggle("scrolling-passage", height(low / 2, ts) > el.clientHeight + 1)
+      // A+ enlarges only until the card is full (user, 2026-12-30), but never below the smallest size times A+:
+      // someone who needs large text gets it on long quotes too, and those scroll.
+      let px = low / 2 * ts
+      const floor = Math.max(low / 2, 17 * ts)
+      if (ts > 1) while (px > floor && height(px) > el.clientHeight * 0.98) px = Math.max(floor, px - 0.5)
+      el.classList.toggle("scrolling-passage", height(px) > el.clientHeight + 1)
       el.scrollTop = offset
     }
     measure()
@@ -435,5 +443,5 @@ function Passage({item}: {item:Item}) {
       document.fonts.removeEventListener("loadingdone",measure)
     }
   }, [item.quote.text, item.quote.shlok, textSize])
-  return <div className="passage" ref={ref}>{item.quote.shlok && <Shlok text={item.quote.shlok} />}<div className={cn("meaning", item.quote.shlok && "whitespace-pre-line")}>{item.quote.text}</div><VachRef item={item}/></div>
+  return <div className="passage" ref={ref}>{item.quote.shlok && <Shlok text={item.quote.shlok} />}{item.quote.ink && <Ink vachno={item.quote.vachno} size={item.quote.ink} text={item.quote.text} />}<div className={cn("meaning", (item.quote.shlok || item.quote.ink) && "whitespace-pre-line")}>{item.quote.text}</div><VachRef item={item}/></div>
 }
