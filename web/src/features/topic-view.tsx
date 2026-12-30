@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils"
 import { pdfFile, printPdf, sharePdf, wantsPdfFile } from "@/lib/print"
 import { quoteCode } from "@/lib/quoteLinks"
 import { type Item, type Route, type BookId, reorderList, reorderSaved, linkTo, nav, quoteKey } from "@/lib/store"
-import { type Section, TODAY, FAV, SAVED, ALL, VACHS, isPrakaran, vachNo, vachLabel, setLastVach, refName, titles, vachUrl, sectionCount, useDesktop, isSD, isBV, dayOf, L, parts, prakaranRoute } from "@/lib/data"
+import { writtenOn } from "@/lib/brahmavidya"
+import { type Section, TODAY, FAV, SAVED, ALL, VACHS, isPrakaran, vachNo, vachLabel, setLastVach, refName, titles, vachUrl, sectionCount, useDesktop, isSD, isBV, dayOf, onThisDay, L, parts, prakaranRoute } from "@/lib/data"
 import { HeaderButtons } from "@/features/nav"
 import { Picker, SheetPicker } from "@/features/pickers"
 import { QuoteCard } from "@/features/quote-card"
@@ -138,7 +139,7 @@ export function TopicView({ title, sections, route, pickerItems, pickerCount, sa
             link={link}
             // Saved's second picker chooses a list, not a subtopic, so there the card always says where the quote is from.
             onReorder={title === SAVED && sub && !shown[0]?.vach ? (next) => (sub === FAV ? reorderSaved(next) : reorderList(sub, next)) : undefined}
-            label={cardLabel}
+            label={title === TODAY && onThisDay(items) ? (it) => writtenOn(it.quote.vachno) : cardLabel}
           />
         )}
       </div>

@@ -1,7 +1,8 @@
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer"
 import { ShareMenu } from "./quote-card"
 import { useSaved, toggleSaved, useTextSize } from "@/lib/store"
-import { refName,guDigits } from "@/lib/data"
+import { refName,guDigits,onThisDay } from "@/lib/data"
+import { writtenOn } from "@/lib/brahmavidya"
 import { Sunrise } from "lucide-react"
 import { Niyam } from "./niyam"
 import { ChevronLeft as BackIcon } from "lucide-react"
@@ -414,13 +415,14 @@ export function TodayCarousel({ items }: { items: Item[] }) {
     el.style.cursor=""
     go(Math.round(d.left/step())+(Math.abs(delta)>32?Math.sign(delta):0))
   }
+  const sameDay=onThisDay(items)
   const saved=useSaved()
   const [report,setReport]=useState(false)
   const item=items[at]??items[0]
   const liked=saved.some(x=>quoteKey(x.quote)===quoteKey(item.quote))
   const url=item.quote.vachno<0?location.origin+"/yogi-gita?deck="+item.quote.vach.split("-")[0]+"&n="+(item.quote.no-1):linkTo({a:quoteCode(item.quote)})
-  return <div className="daycard mt-3 rounded-3xl border bg-card overflow-hidden">
-    <div className="flex items-center gap-2 px-4 pt-4 font-semibold text-sm"><Sunrise size={20}/>{L().today}<span className="ml-auto text-xs">{guDigits(at+1)} / {guDigits(n)}</span></div>
+  return <div data-same-day={sameDay||undefined} className="daycard mt-3 rounded-3xl border bg-card overflow-hidden">
+    <div className="flex items-center gap-2 px-4 pt-4 font-semibold text-sm"><Sunrise size={20}/>{L().today}{sameDay && <span>· {writtenOn(item.quote.vachno)}</span>}<span className="ml-auto text-xs">{guDigits(at+1)} / {guDigits(n)}</span></div>
     <div ref={track} style={{cursor:"grab",userSelect:"none"}} onDragStart={e=>e.preventDefault()}
     onPointerDown={e=>{
       if(e.pointerType==="mouse" && e.button===0)drag.current={x:e.clientX,left:e.currentTarget.scrollLeft,id:e.pointerId,moved:false}

@@ -215,3 +215,6 @@ header.book-band{isolation:isolate}
 /* The card's small lines (topic above, reference below) follow A+/A− too, gently: 0.9–1.25 of their size. */
 .reading-sheet{--small:calc(15.5px*clamp(.9,var(--ts,1),1.25))}
 .reading-sheet .reading-label p,.reading-sheet .passage .quote-ref,.reading-sheet .passage .quote-ref a{font-size:var(--small)}
+/* Brahmavidya in Dhanurmas: the title has the full date, so the line under the words goes and the handwriting gets its room. */
+.home-lead .daycard[data-same-day]>div:nth-child(2)>a>p{display:none}
+@media(max-width:767px){.newhome .home-lead .daycard[data-same-day]{flex-basis:calc(312px*var(--ts,1))}}

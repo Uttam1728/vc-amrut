@@ -18,6 +18,9 @@ export const lessonOn = (d = new Date()) => {
   return n >= 1 && n <= 30 ? n : 0
 }
 
+/** The day a lesson was written: "૩૦ ડિસેમ્બર ૨૦૨૬". */
+export const writtenOn = (vachno: number) => `${dayOf(vachno % 100)} ${guDigits(yearOf(vachno) + (vachno % 100 > 16 ? 1 : 0))}`
+
 /** Each year is a topic, newest first. */
 export function brahmavidyaData(lessons: Lesson[]) {
   const data: Record<string, { name: string; count: number; quotes: Quote[] }[]> = {}

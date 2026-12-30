@@ -13,7 +13,7 @@ export const isBV = (vachno: number) => bookOf(vachno) === "bv"
 const VACH_WORDS = { prev: "પાછલું અમૃત બિંદુ", next: "આગલું અમૃત બિંદુ", list: "બધાં અમૃત બિંદુઓની યાદી", one: "અમૃત બિંદુ", unit: "અમૃત બિંદુ", today: "આજનાં અમૃત બિંદુ", name: "વચનામૃત", app: "અમૃત બિંદુ", en: "Vachanamrut", tab: "વચનામૃત", pages: "વચનામૃત", sub: "પેટા વિષય" }
 const SV_WORDS = { prev: "પાછલી વાત", next: "આગલી વાત", list: "બધી વાતોની યાદી", one: "વાત", unit: "વાતો", today: "આજની વાતો", name: "સ્વામીની વાતો", app: "સ્વામીની વાતો", en: "Swamini Vato", tab: "પ્રકરણ", pages: "વાતો", sub: "પ્રકરણ" }
 const SD_WORDS = { prev: "પાછલો શ્લોક", next: "આગલો શ્લોક", list: "બધા શ્લોકોની યાદી", one: "શ્લોક", unit: "કાર્ડ", today: "આજના શ્લોક", name: "સત્સંગ દીક્ષા", app: "સત્સંગ દીક્ષા", en: "Satsang Diksha", tab: "શ્લોક", pages: "શ્લોક", sub: "વિભાગ" } // counted in cards: one card can hold a few shloks
-const BV_WORDS = { prev: "પાછલો પાઠ", next: "આગલો પાઠ", list: "બધા પાઠની યાદી", one: "પાઠ", unit: "પાઠ", today: "આજના પાઠ", name: "બ્રહ્મવિદ્યાનો પાઠ", app: "બ્રહ્મવિદ્યાનો પાઠ", en: "Brahmavidya", tab: "પાઠ", pages: "પાઠ", sub: "ધનુર્માસ" }
+const BV_WORDS = { prev: "પાછલો પાઠ", next: "આગલો પાઠ", list: "બધા પાઠની યાદી", one: "પાઠ", unit: "પાઠ", get today() { return lessonOn() ? "આજના દિવસે" : "આજના પાઠ" }, name: "બ્રહ્મવિદ્યાનો પાઠ", app: "બ્રહ્મવિદ્યાનો પાઠ", en: "Brahmavidya", tab: "પાઠ", pages: "પાઠ", sub: "ધનુર્માસ" }
 const WORDS = { vach: VACH_WORDS, sv: SV_WORDS, sd: SD_WORDS, bv: BV_WORDS }
 /** Words that change with the book: one quote / a count of them ("અમૃત બિંદુ" / "વાત", "વાતો"), Today, its name, the app's name, the third tab, what its pages and subtopics are called. */
 export const L = () => location.pathname==="/yogi-gita" ? {...SV_WORDS, today:"આજની પ્રેરણા",tab:"આજની પ્રેરણા", name:"યોગી ગીતા",app:"યોગી ગીતા",en:"Yogi Gita",one:"કાર્ડ",unit:"કાર્ડ",list:"બધાં કાર્ડની યાદી",prev:"પાછલું કાર્ડ",next:"આગલું કાર્ડ"} : WORDS[readBook()]
@@ -36,6 +36,8 @@ export const todays = (data: Data): Item[] => {
   const n = isBV(Object.values(data)[0]?.[0]?.quotes?.[0]?.vachno ?? 0) ? lessonOn() : 0
   return n ? Object.entries(data).flatMap(([topic, [s]]) => (s.quotes ?? []).filter((q) => q.no === n).map((quote) => ({ topic, sub: s.name, quote }))) : todaysPicks(canonicalQuotes(data))
 }
+/** In Dhanurmas, Brahmavidya's Today is one date across the years, so each card names its full date. */
+export const onThisDay = (items: Item[]) => !!lessonOn() && !!items[0] && isBV(items[0].quote.vachno)
 export const FAV = "♥ પસંદગી · Favorites"
 export const SAVED = "સાચવેલાં · Saved"
 export const ALL = "બધા"
