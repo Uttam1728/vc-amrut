@@ -19,7 +19,18 @@
         document.querySelector('meta[name="theme-color"]').setAttribute("content", light ? "#fbf9f3" : "#161311")
       } catch (e) {}
     </script>
-    <title>અમૃત બિંદુ · Amrut Bindu</title>
+    <!-- Google's result: title + description. App.tsx repeats the title, because Google reads the page after the app has run. -->
+    <title>અમૃત બિંદુ · Amrut Bindu | Vachanamrut, Swamini Vato &amp; more</title>
+    <meta name="description" content="વચનામૃત, સ્વામીની વાતો, સત્સંગ દીક્ષા, યોગી ગીતા અને બ્રહ્મવિદ્યાનો પાઠ – દરરોજ થોડું વાંચન. Read, search, save and share in Gujarati. Free." />
+    <!-- The card WhatsApp and others show for a shared link (picture: scripts/make-share.sh) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Amrut Bindu" />
+    <meta property="og:title" content="અમૃત બિંદુ · Amrut Bindu" />
+    <meta property="og:description" content="વચનામૃત, સ્વામીની વાતો, સત્સંગ દીક્ષા, યોગી ગીતા અને બ્રહ્મવિદ્યાનો પાઠ" />
+    <meta property="og:image" content="https://amrutbindu.pages.dev/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="root"></div>

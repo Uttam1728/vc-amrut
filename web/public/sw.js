@@ -56,7 +56,8 @@ self.addEventListener("fetch", (e) => {
     const cache = await caches.open(CACHE)
     // Pages: the saved app shell, instantly — no waiting on a weak signal. New versions arrive through
     // the worker update (main.tsx reloads once the new version is fully saved).
-    if (req.mode === "navigate") {
+    // Only the app's own two addresses: a wrong one gets the server's "not found" page (404.html).
+    if (req.mode === "navigate" && ["/", "/yogi-gita"].includes(url.pathname)) {
       const shell = await cache.match("/")
       if (shell) return shell
     }

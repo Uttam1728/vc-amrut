@@ -12,9 +12,10 @@ import { defineConfig, type Plugin } from 'vite'
  *  so the phone saves the whole app for offline, and each deploy installs as one complete new version. */
 function precacheList(): Plugin {
   // Font subsets for scripts the app never shows (Cyrillic, Vietnamese, Greek) aren't saved; the browser fetches them online if ever needed.
+  // The not-found page, search-engine files and link-preview picture are only for people and robots who are online.
   // Keep original photos available online, cache only their WebP copies.
   // Brahmavidya's handwriting is saved only once that book is opened (library.ts keepInk).
-  const skip = /^brahmavidya\/|^(?:img\/[^/]+|yogi-cover|yogi-pages\/\d+)\.jpg$|(^|\/)(sw\.js|_headers|_redirects)$|\.map$|-(cyrillic|vietnamese|greek)(-ext)?-wght/
+  const skip = /^brahmavidya\/|^(?:img\/[^/]+|yogi-cover|yogi-pages\/\d+)\.jpg$|(^|\/)(sw\.js|_headers|_redirects|404\.html|robots\.txt|sitemap\.xml|share\.jpg)$|\.map$|-(cyrillic|vietnamese|greek)(-ext)?-wght/
   return {
     name: 'precache-list',
     apply: 'build',

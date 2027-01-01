@@ -71,7 +71,7 @@ export default function App() {
   const favVachs = useFavVachs()
   const [sideFeedback, setSideFeedback] = useState(false)
   const book = readBook()
-  useEffect(() => void (document.title = yg?"યોગી ગીતા":book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : book === "bv" ? "બ્રહ્મવિદ્યાનો પાઠ · Brahmavidya" : book === "sd" ? "સત્સંગ દીક્ષા · Satsang Diksha" : "અમૃત બિંદુ · Amrut Bindu"), [book,yg])
+  useEffect(() => void (document.title = yg?"યોગી ગીતા":book === "sv" ? "સ્વામીની વાતો · Swamini Vato" : book === "bv" ? "બ્રહ્મવિદ્યાનો પાઠ · Brahmavidya" : book === "sd" ? "સત્સંગ દીક્ષા · Satsang Diksha" : matchMedia("(display-mode: browser)").matches ? "અમૃત બિંદુ · Amrut Bindu | Vachanamrut, Swamini Vato & more" /* as in index.html, for Google */ : "અમૃત બિંદુ · Amrut Bindu"), [book,yg])
   // Saved shows the book you're in; "બધાં" shows them all (saved quotes keep their full text, so the other books needn't load)
   const [savedBook, setSavedBook] = useState<BookId | "all">(book)
   // Sidebar can fold to an icon rail. First visit: folded on short screens (a phone turned sideways), open otherwise; then your choice is kept.
